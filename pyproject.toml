@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nbody-lab"
+name = "symplectica"
 version = "0.2.0"
 description = "Structure-preserving integrators, Wisdom-Holman, Barnes-Hut and chaos diagnostics for gravitational N-body simulation"
 readme = "README.md"

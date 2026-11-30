@@ -1,4 +1,4 @@
-"""nbody-lab: a small research testbed for N-body integrators."""
+"""Symplectica: a research testbed for N-body integrators (import name: nbody)."""
 
 from .integrators import INTEGRATORS, ORDER, SYMPLECTIC
 from .physics import accelerations, angular_momentum, linear_momentum, total_energy

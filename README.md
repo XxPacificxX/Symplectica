@@ -1,8 +1,8 @@
-# nbody-lab
+# Symplectica
 
 **Structure-preserving vs. classical integrators for gravitational N-body simulation: an empirical study.**
 
-`nbody-lab` is a readable, fully reproducible testbed for gravitational N-body simulation.
+Symplectica is a readable, fully reproducible testbed for gravitational N-body simulation.
 It implements the main tools of the field from scratch in NumPy:
 
 - **Integrators:** Euler, symplectic Euler, leapfrog, RK4, Yoshida-4 and Yoshida-6, plus the
