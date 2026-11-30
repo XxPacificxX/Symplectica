@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to Symplectica. Versions follow [semantic versioning](https://semver.org).
+
+## [0.4.0] - 2026-11-30
+
+### Added
+- **General relativity:** optional first post-Newtonian term from the central mass in the
+  Wisdom–Holman integrator (`solar_system(gr=True)`), in NumPy and Numba.
+- **E11, Mercury's perihelion advance:** the Einstein term is measured at 43.0098″/century
+  against 43.0098″ from theory. Per-planet Newtonian contributions are compared with
+  Laplace–Lagrange secular theory and Clemence (1947).
+- `nbody/orbits.py`: osculating elements via the Laplace–Runge–Lenz vector, and a
+  precession-rate fit.
+- `Result.vel_trajectory`: velocity snapshots from fixed-step runs.
+- `solar_system(planets=[...])`: build any subset of the planets.
+- README animation (`assets/demo.gif`, made by `assets/make_animation.py`).
+- `CITATION.cff`, this changelog, README badges, Ruff lint configuration and a CI lint step.
+
+### Changed
+- The paper gains a general-relativity section (now 11 pages).
+- Tests: 28 → 35. Loop-variable capture in test lambdas is fixed (flagged by Ruff B023).
+
+## [0.3.0] - 2026-11-29
+
+### Added
+- Optional Numba kernels (`nbody/_jit.py`) that run the same algorithms 5–142× faster,
+  verified against NumPy by `tests/test_jit.py`.
+- Compiled Barnes–Hut tree build and walk. E9 now scales to N = 131,072.
+- `experiments/benchmark_jit.py`, the logo and the research paper.
+
+## [0.2.0] - 2026-11-27
+
+### Added
+- Wisdom–Holman integrator, time-symmetric adaptive stepping, Barnes–Hut tree,
+  batched Lyapunov and disruption maps, Yoshida-6. Experiments E6–E10.
+
+## [0.1.0] - 2026-11-26
+
+### Added
+- Euler, symplectic Euler, leapfrog, RK4 and Yoshida-4 integrators. Experiments E1–E5.

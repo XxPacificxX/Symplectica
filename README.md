@@ -5,15 +5,30 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://github.com/XxPacificxX/Symplectica/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/XxPacificxX/Symplectica/actions/workflows/tests.yml/badge.svg"></a>
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776ab">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="Numba optional" src="https://img.shields.io/badge/numba-optional-00a3e0">
+  <img alt="Lint: ruff" src="https://img.shields.io/badge/lint-ruff-d7ff64">
+</p>
+
 <p align="center"><b>Structure-preserving vs. classical integrators for gravitational N-body
 simulation: an empirical study.</b></p>
 
+<p align="center">
+  <img alt="Figure-eight choreography next to the chaotic Pythagorean three-body problem"
+       src="assets/demo.gif" width="648">
+</p>
+
 Symplectica is a readable, fully reproducible testbed for gravitational N-body simulation.
 It implements the main tools of the field from scratch in NumPy, with optional
-**Numba-compiled kernels** that run the same algorithms 5–140× faster:
+**Numba-compiled kernels** that run the same algorithms 5–142× faster:
 
 - **Integrators:** Euler, symplectic Euler, leapfrog, RK4, Yoshida-4 and Yoshida-6, plus the
   **Wisdom–Holman** mixed-variable symplectic map with an exact universal-variable Kepler solver.
+- **General relativity:** an optional first post-Newtonian correction that reproduces
+  Mercury's 43″/century perihelion advance.
 - **Time-step control:** fixed steps, naive adaptive steps, and **time-symmetric** adaptive steps.
 - **Gravity solvers:** direct O(N²) summation and a vectorised **Barnes–Hut octree**
   (O(N log N)).
@@ -21,7 +36,7 @@ It implements the main tools of the field from scratch in NumPy, with optional
   systems integrated in a single batch, each with its own adaptive time step.
 
 📄 **Paper:** [Structure, Order, and Close Encounters: An Empirical Study of Integrators for
-Gravitational N-Body Simulation](paper/symplectica.pdf) (10 pages, rebuilt by
+Gravitational N-Body Simulation](paper/symplectica.pdf) (11 pages, rebuilt by
 `python paper/build_paper.py`)
 
 The central question:
@@ -43,6 +58,7 @@ The central question:
 | **E8** | **Pythagorean three-body problem** | Fixed step fails at t ≈ 2 (2200% energy error). Adaptive Yoshida-6 reaches 6×10⁻⁷ and reproduces the known outcome. |
 | **E9** | **Barnes–Hut** tree, N up to 131,072 | Cost ∝ N^1.30 vs N^1.91 for direct summation. At N = 131,072: 63× fewer interactions, 10× faster. |
 | **E10** | **Stability map** around the figure-eight | **Fixed steps fake escapes.** 48% of the "disruptions" a fixed step reports are numerical artefacts. |
+| **E11** | **Mercury + general relativity** | Einstein term measured at **43.0098″/century** vs 43.0098″ from theory. Planetary terms agree with secular theory for the same model. |
 | **Perf** | NumPy vs. Numba kernels | Same results to round-off, **5–142× faster**. The full study runs in about 6 minutes. |
 
 All numbers come from `results/summary.json`, `results/summary_advanced.json` and
@@ -234,6 +250,44 @@ of the batch.
 under step halving while being dominated by integration failure. Check energy at the event
 itself, not just at the end of the run.
 
+### E11: Mercury's perihelion and general relativity
+![E11](results/e11_mercury_gr.png)
+
+Mercury's orbit rotates slowly. Newtonian pulls from the other planets explain most of this
+rotation; the remaining ~43″ per century was the first confirmed prediction of general
+relativity (Einstein, 1915). Symplectica adds the leading relativistic correction from the Sun
+as an extra kick in the Wisdom–Holman map:
+
+a<sub>GR</sub> = −3 G M h² / (c² r⁵) **r**,  h = |**r** × **v**|
+
+This is central, so it leaves angular momentum unchanged. The precession is measured from the
+rotation of the Laplace–Runge–Lenz vector over 1000 years (dt = 0.001 yr). Results:
+
+| Run | Measured [″/century] | Reference |
+|---|---|---|
+| Sun + Mercury, Newton | −1×10⁻⁸ | 0 (Kepler orbits don't precess) |
+| Sun + Mercury, **with GR** | **43.00983** | **43.00983** (Einstein: 6πGM / c²a(1−e²) per orbit) |
+| All six planets, Newton | 565.2 | 552.4 (Laplace–Lagrange, same model); 531.3 (Clemence 1947, real system) |
+| All six planets, with GR | 608.2 | GR adds 43.009, same as for Mercury alone |
+
+| Perturber | N-body | Laplace–Lagrange, this model | Clemence 1947 |
+|---|---|---|---|
+| Venus | 299.2 | 286.7 | 277.9 |
+| Earth | 94.4 | 95.4 | 90.0 |
+| Mars | 2.18 | 2.42 | 2.54 |
+| Jupiter | 161.2 | 160.3 | 153.6 |
+| Saturn | 7.51 | 7.73 | 7.30 |
+
+**What this shows:**
+- **GR term:** reproduces Einstein's formula to 7 significant figures. It is converged in step
+  size: halving dt twice changes the rate by less than 0.01″/century.
+- **Planetary terms:** agree with first-order secular theory for the *same* model to within a
+  few percent. Jupiter agrees to 0.6%. The largest gap is Venus at 4%; Venus is the closest
+  perturber, where corrections of higher order in Mercury's eccentricity (e = 0.21) matter most.
+- **Real solar system:** the model's totals sit 3–8% above Clemence's values. That is expected:
+  the model uses coplanar orbits, rounded elements, arbitrary perihelion directions and no
+  Moon. It is a physics test configuration, not an ephemeris.
+
 # Part III: Performance
 
 ![Benchmark](results/benchmark_jit.png)
@@ -283,7 +337,8 @@ Requires Python ≥ 3.10, NumPy and Matplotlib. Numba is optional but recommende
 
 ```powershell
 python -m pip install -e ".[fast]"                 # with Numba; use -e . for NumPy only
-python -m unittest -v                              # 28 tests, about 3 s
+python -m unittest -v                              # 35 tests, about 3 s
+python -m ruff check .                             # lint (pip install -e ".[dev]")
 python experiments/run_experiments.py              # Part I, about 10 s
 python experiments/advanced_experiments.py         # Part II, about 4 min compiled
 python experiments/advanced_experiments.py --quick # Part II smoke test
@@ -299,6 +354,13 @@ Use in your own code:
 from nbody import run, scenarios
 r = run(scenarios.figure_eight(), "yoshida4", dt=0.005, t_end=60)
 print(r.rel_energy_error.max())
+
+# Mercury's relativistic perihelion advance, in arcsec per century
+from nbody.orbits import ARCSEC_PER_RAD, heliocentric, orbital_elements, precession_rate
+s = scenarios.solar_system(["Mercury"], gr=True)
+r = run(s, "wh", dt=0.001, t_end=100, n_records=5000)
+_, _, varpi = orbital_elements(*heliocentric(r, 1), mu=s.G * s.masses[:2].sum())
+print(precession_rate(r.times, varpi)[0] * ARCSEC_PER_RAD * 100)   # ≈ 43.01
 ```
 
 ## Project layout
@@ -307,7 +369,8 @@ print(r.rel_energy_error.max())
 nbody/physics.py         direct-sum gravity (memory-blocked), energy, momenta
 nbody/integrators.py     Euler ... Yoshida-6
 nbody/kepler.py          universal-variable Kepler solver (Stumpff functions, Laguerre-Conway)
-nbody/wisdom_holman.py   Wisdom-Holman map in democratic-heliocentric coordinates
+nbody/wisdom_holman.py   Wisdom-Holman map in democratic-heliocentric coordinates (+ optional GR)
+nbody/orbits.py          orbital elements (Laplace-Runge-Lenz vector), precession-rate fit
 nbody/adaptive.py        naive and time-symmetric adaptive stepping
 nbody/tree.py            Barnes-Hut octree with a vectorised walk
 nbody/chaos.py           batched Lyapunov exponents, disruption times, batched adaptive stepping
@@ -315,10 +378,11 @@ nbody/scenarios.py       Kepler, figure-eight, Pythagorean, solar system, Plumme
 nbody/simulate.py        fixed-step driver
 nbody/_jit.py            optional Numba kernels for all of the above
 experiments/             scripts that regenerate every figure and number (incl. benchmark)
-tests/                   28 unit tests (7 check the compiled kernels against NumPy)
+tests/                   35 unit tests (8 check the compiled kernels against NumPy)
 results/                 figures + JSON summaries
-assets/                  logo, generated from the figure-eight orbit by make_logo.py
+assets/                  logo and README animation (make_logo.py, make_animation.py)
 paper/                   research paper (PDF) and its build script
+CHANGELOG.md             release notes; CITATION.cff for citing the software
 ```
 
 ## Limitations and future work
@@ -331,7 +395,10 @@ paper/                   research paper (PDF) and its build script
   order.
 - **Stability map:** 6% of the wide grid is still flagged unreliable. Regularisation would
   remove these cases.
-- **Speed:** the compiled kernels are multithreaded on the CPU. A GPU kernel (e.g. CUDA via
+- **Relativity:** only the dominant 1PN term from the central mass is included (no planet–planet
+  relativistic terms, no Lense–Thirring or solar oblateness), and only in the Wisdom–Holman
+  integrator.
+- **Speed:** the compiled kernels run multithreaded on the CPU. A GPU kernel (e.g. CUDA via
   Numba) would be the next step for N ≳ 10⁶.
 - The solar-system setup uses coplanar orbits at perihelion. It is a realistic test
   configuration, **not** an ephemeris, and should not be used for real astronomical prediction.
@@ -354,6 +421,11 @@ paper/                   research paper (PDF) and its build script
   (1967) 876.
 - Barnes–Hut: J. Barnes & P. Hut, *Nature* 324 (1986) 446.
 - Lyapunov method: G. Benettin et al., *Meccanica* 15 (1980) 9.
+- Planetary contributions to Mercury's perihelion advance: G. M. Clemence, *Rev. Mod. Phys.*
+  19 (1947) 361. The GR force is the extra 3GMu²/c² term of the Schwarzschild orbit equation
+  d²u/dφ² + u = GM/h² + 3GMu²/c² (u = 1/r), found in standard GR textbooks
+  (e.g. S. Weinberg, *Gravitation and Cosmology*, 1972).
+- Speed of light in AU per year from the IAU 2012 definition of the astronomical unit.
 
 These are scientific facts and published algorithms. No code, text or figures were copied
 from those works.

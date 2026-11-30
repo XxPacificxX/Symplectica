@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use Symplectica in your work, please cite it as below."
+title: "Symplectica: structure-preserving N-body dynamics"
+abstract: >-
+  A reproducible Python testbed for gravitational N-body integration:
+  symplectic and Wisdom-Holman integrators with an optional first
+  post-Newtonian term, time-symmetric adaptive stepping, a Barnes-Hut tree,
+  batched Lyapunov stability maps, and verified Numba kernels.
+type: software
+authors:
+  - family-names: Koppelmann
+    given-names: Michael
+repository-code: "https://github.com/XxPacificxX/Symplectica"
+license: MIT
+version: 0.4.0
+date-released: "2026-11-30"
+keywords:
+  - n-body
+  - celestial mechanics
+  - symplectic integrators
+  - general relativity
+  - Barnes-Hut
+  - chaos

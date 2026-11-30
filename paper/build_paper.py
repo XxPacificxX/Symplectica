@@ -167,7 +167,7 @@ def story():
         "for gravitational N-body integration, and use it to ask which property of a time "
         "integrator matters most over long simulations: its order of accuracy, its geometric "
         "structure (symplecticity and time-reversibility), or its treatment of close "
-        "encounters. Across ten experiments we find: (i) symplectic methods keep energy errors "
+        "encounters. Across eleven experiments we find: (i) symplectic methods keep energy errors "
         "bounded where the fourth-order Runge–Kutta method drifts secularly; (ii) a "
         "Wisdom–Holman mixed-variable map integrates a six-planet solar system for 2000 years "
         f"with energy error below {sci(3, '−8')}, and is 400 times more accurate than "
@@ -175,7 +175,11 @@ def story():
         "adaptive stepping removes the secular drift that naive adaptive stepping introduces; "
         "(iv) the Pythagorean three-body problem is solved to a relative energy error of "
         f"{sci(6, '−7')}, reproducing the classic 1967 outcome, while a fixed step fails "
-        "at the first close encounter. Our main methodological result concerns stability maps: "
+        "at the first close encounter; (v) with a first post-Newtonian term, the Wisdom–Holman "
+        "map reproduces Einstein's advance of Mercury's perihelion, 43.0098 arcseconds per "
+        "century, to seven significant figures, while the planetary contributions agree with "
+        "secular perturbation theory for the same model. Our main methodological result "
+        "concerns stability maps: "
         "a fixed-step map of the figure-eight neighbourhood appears converged under step "
         "halving, yet 48% of the escapes it reports are numerical artefacts, revealed by "
         "checking energy at the moment of escape. Finally, Numba-compiled kernels that are "
@@ -256,6 +260,19 @@ def story():
         "The step is the symmetric composition sun(h/2) int(h/2) kep(h) int(h/2) sun(h/2), "
         "which is second order with an error prefactor proportional to the planet-to-star "
         "mass ratio [12]."))
+    s.append(P(
+        "Optionally, the leading general-relativistic effect of the central mass is added to "
+        "the interaction kick as the central acceleration"))
+    s.append(EQ(r"\mathbf{a}_{\rm GR}=-\frac{3\,G m_0\,h^2}{c^2\,|\mathbf{Q}|^5}\,\mathbf{Q},"
+                r"\qquad h=|\mathbf{Q}\times\mathbf{V}|"))
+    s.append(P(
+        "which is the extra term 3Gm<sub>0</sub>u<super>2</super>/c<super>2</super> of the "
+        "Schwarzschild orbit equation d<super>2</super>u/dφ<super>2</super> + u = "
+        "Gm<sub>0</sub>/h<super>2</super> + 3Gm<sub>0</sub>u<super>2</super>/c<super>2</super> "
+        "(u = 1/r) written as a force [20]. Being central, it leaves h unchanged during the "
+        "kick, and it produces the perihelion advance 6πGm<sub>0</sub>/(c<super>2</super>a(1 − "
+        "e<super>2</super>)) per orbit [19]. Apsidal precession is measured from the "
+        "rotation of the Laplace–Runge–Lenz vector."))
 
     s.append(P("2.4 Adaptive time steps", "h2"))
     s.append(P("The step size is set from the shortest pairwise time scale"))
@@ -294,8 +311,9 @@ def story():
         "All methods are written in NumPy [17]. Optional Numba [10] kernels mirror the NumPy "
         "code operation by operation, covering direct gravity, complete fixed-step and "
         "adaptive integration loops, the Wisdom–Holman loop, tree build and walk, and batched "
-        "ensembles. A suite of 28 unit tests checks physics (Newton's third law, conservation, "
-        "the analytic Kepler solution, measured convergence orders) and runs every compiled "
+        "ensembles. A suite of 35 unit tests checks physics (Newton's third law, conservation, "
+        "the analytic Kepler solution, measured convergence orders, the relativistic perihelion "
+        "advance) and runs every compiled "
         "kernel against its NumPy reference. Positions agree to 10<super>−10</super>, step and "
         "interaction counts agree exactly, and Lyapunov exponents agree to 10<super>−4</super>, "
         "the limit set by their conditioning."))
@@ -387,7 +405,44 @@ def story():
                  "grid. Bottom: Lyapunov exponent of bound orbits on the wide (±0.3) and zoomed "
                  "(±0.03) grids; grey cells are disrupted or unreliable.", width=6.0))
 
-    s.append(P("3.5 Tree code and performance", "h2"))
+    s.append(P("3.5 Mercury's perihelion and general relativity", "h2"))
+    s.append(P(
+        "We integrate Mercury with the Wisdom–Holman map for 1000 years at h = 0.001 yr and fit "
+        "the rotation rate of its Laplace–Runge–Lenz vector (Figure 6). For the Sun and "
+        "Mercury alone, the Newtonian run does not precess (rate below 10<super>−7</super> "
+        "arcseconds per century). With the relativistic term, the measured advance is "
+        "43.00983 arcseconds per century, against 43.00983 from Einstein's formula for the "
+        "model's orbital elements. Halving the step twice changes the rate by less than 0.01 "
+        "arcseconds per century."))
+    s.append(P(
+        "Adding the planets one at a time gives the Newtonian contributions in Table 2. They "
+        "agree with first-order Laplace–Lagrange secular theory [21] evaluated for the same "
+        "masses and semi-major axes to between 0.6% (Jupiter) and 4% (Venus), with Mars at "
+        "10% of a 2.4-arcsecond effect. The largest residual, for Venus, the nearest "
+        "perturber, is consistent with terms of higher order in Mercury's eccentricity "
+        "(e = 0.21), which first-order theory omits. All six planets together give 565.2 "
+        "arcseconds per century, and the relativistic term adds 43.009 in the full system, "
+        "as it does for Mercury alone. Our planetary totals lie 3–8% above Clemence's values "
+        "for the real solar system [18], as expected for a coplanar test model with rounded "
+        "elements, arbitrary perihelion directions and no Moon."))
+    s.append(TABLE([["Perturber", "N-body (this model)", "Laplace–Lagrange (this model)",
+                     "Clemence 1947"],
+                    ["Venus", "299.2", "286.7", "277.9"],
+                    ["Earth", "94.4", "95.4", "90.0"],
+                    ["Mars", "2.18", "2.42", "2.54"],
+                    ["Jupiter", "161.2", "160.3", "153.6"],
+                    ["Saturn", "7.51", "7.73", "7.30"],
+                    ["General relativity", "43.0098", "43.0098 (Einstein)", "43.03"]],
+                   [1.5, 1.5, 2.1, 1.3],
+                   "<b>Table 2.</b> Contributions to the advance of Mercury's perihelion, in "
+                   "arcseconds per century."))
+    s.append(FIG("e11_mercury_gr.png", "Mercury's perihelion. Left: rotation of the "
+                 "perihelion over 1000 years for Newtonian and relativistic two-body and "
+                 "full-system runs. Right: contribution of each perturber in this model, in "
+                 "secular theory for the same model, and in Clemence's analysis of the real "
+                 "solar system (log scale).", width=6.2))
+
+    s.append(P("3.6 Tree code and performance", "h2"))
     s.append(P(
         "On a softened Plummer sphere [14], the Barnes–Hut median relative force error is "
         f"{sci('1.6', '−4')}, {sci('2.0', '−3')} and {sci('1.4', '−2')} for θ = 0.2, 0.5 and "
@@ -411,7 +466,7 @@ def story():
                     ["Chaos map, fixed step, 15<super>2</super> orbits", "5.0 s", "0.98 s",
                      "5.1×"]],
                    [3.1, 0.9, 0.9, 0.9],
-                   "<b>Table 2.</b> NumPy reference against verified Numba kernels (Python 3.14, "
+                   "<b>Table 3.</b> NumPy reference against verified Numba kernels (Python 3.14, "
                    "NumPy 2.4, Numba 0.68, 8 threads, compile time excluded)."))
     s.append(P(
         "Speed-ups are largest where the NumPy code paid interpreter overhead on every step of "
@@ -427,7 +482,10 @@ def story():
         "high-order compositions by orders of magnitude at practical step sizes. For strongly "
         "interacting systems, <b>close-encounter handling dominates</b>: no fixed step, of any "
         "order, survives the Pythagorean problem, and adaptivity must itself be time-symmetric "
-        "to avoid reintroducing drift."))
+        "to avoid reintroducing drift. Structure also pays off for small physical effects: "
+        "because the Wisdom–Holman map integrates the Kepler motion exactly, a perturbation "
+        "eight orders of magnitude weaker than solar gravity, the relativistic term, is "
+        "recovered to seven significant figures with about 240 steps per orbit."))
     s.append(P(
         "The stability-map result generalises beyond this problem. Step-halving agreement is "
         "a necessary but not sufficient test of convergence: two runs can agree because both "
@@ -447,6 +505,8 @@ def story():
         "(e.g. Kustaanheimo–Stiefel); about 6% of the wide stability map remains unreliable.",
         "The tree code uses monopole moments only; quadrupole terms would permit larger θ.",
         "No symplectic corrector is applied to the Wisdom–Holman map.",
+        "Only the dominant post-Newtonian term of the central mass is included; planet–planet "
+        "relativistic terms, frame dragging and solar oblateness are neglected.",
         "The solar-system model is a coplanar test configuration with planets started at "
         "perihelion, not an ephemeris, and is not suitable for astronomical prediction.",
         "Timings are from one 8-thread desktop CPU and will differ on other hardware."]:
@@ -457,8 +517,9 @@ def story():
         "Symplectica provides a compact, tested and reproducible reference for the core "
         "techniques of gravitational N-body integration. Its experiments confirm the classical "
         "case for geometric integration, quantify the payoff of the Wisdom–Holman splitting "
-        "and of time-symmetric adaptivity, and identify a concrete failure mode of fixed-step "
-        "stability maps, together with a simple diagnostic that catches it."))
+        "and of time-symmetric adaptivity, reproduce the relativistic advance of Mercury's "
+        "perihelion, and identify a concrete failure mode of fixed-step stability maps, "
+        "together with a simple diagnostic that catches it."))
 
     s.append(P("Code and data availability", "h1"))
     s.append(P(
@@ -512,6 +573,14 @@ def story():
         "symplectic Wisdom–Holman integrator. <i>MNRAS</i>, 452, 376.",
         "Harris, C. R., et al. (2020). Array programming with NumPy. <i>Nature</i>, 585, "
         "357–362.",
+        "Clemence, G. M. (1947). The relativity effect in planetary motions. <i>Reviews of "
+        "Modern Physics</i>, 19, 361–364.",
+        "Einstein, A. (1915). Erklärung der Perihelbewegung des Merkur aus der allgemeinen "
+        "Relativitätstheorie. <i>Sitzungsberichte der Preussischen Akademie der "
+        "Wissenschaften</i>, 831–839.",
+        "Weinberg, S. (1972). <i>Gravitation and Cosmology</i>. Wiley.",
+        "Murray, C. D., &amp; Dermott, S. F. (1999). <i>Solar System Dynamics</i>. Cambridge "
+        "University Press.",
     ]
     for i, r in enumerate(refs, 1):
         s.append(P(f"[{i}] {r}", "ref"))
