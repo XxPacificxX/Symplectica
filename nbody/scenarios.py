@@ -25,7 +25,7 @@ class System:
     G: float = 1.0
     softening: float = 0.0
 
-    def to_com_frame(self) -> "System":
+    def to_com_frame(self) -> System:
         """Shift to centre-of-mass position and velocity = 0."""
         M = self.masses.sum()
         r_cm = (self.masses[:, None] * self.pos).sum(0) / M
@@ -76,7 +76,8 @@ def figure_eight() -> System:
     return System("figure_eight", pos, vel, np.ones(3))
 
 
-def figure_eight_perturbed(dvx: np.ndarray, dvy: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def figure_eight_perturbed(dvx: np.ndarray,
+                           dvy: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Batch of figure-eight ICs with body 3's velocity shifted by (dvx, dvy).
 
     Bodies 1 and 2 absorb -dv/2 each so total momentum stays zero.

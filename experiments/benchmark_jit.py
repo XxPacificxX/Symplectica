@@ -102,7 +102,7 @@ def main():
     y = np.arange(len(rows))[::-1]
     sp = [r["speedup"] for r in rows]
     ax.barh(y, sp, color="#1e88e5")
-    for yi, r in zip(y, rows):
+    for yi, r in zip(y, rows, strict=False):
         ax.text(r["speedup"] * 1.05, yi,
                 f"×{r['speedup']:.0f}   ({r['numpy_s']:.2g}s → {r['numba_s']:.2g}s)",
                 va="center", fontsize=8)

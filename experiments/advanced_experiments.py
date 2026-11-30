@@ -113,7 +113,8 @@ def e7_adaptive_kepler(quick):
         e = r.rel_energy_error
         k = max(1, len(e) // 10)
         out[lab] = {"steps": r.extra["n_steps"], "force_evals": r.force_evals,
-                    "first_10pct_max_err": float(e[:k].max()), "last_10pct_max_err": float(e[-k:].max())}
+                    "first_10pct_max_err": float(e[:k].max()),
+                    "last_10pct_max_err": float(e[-k:].max())}
         if not sym:
             n_ref = r.extra["n_steps"]
             dts = r.extra["dts"]
@@ -250,6 +251,7 @@ def e10_chaos_map(quick):
     """Stability of the figure-eight neighbourhood: fixed vs. adaptive steps."""
     from matplotlib.colors import ListedColormap
     from matplotlib.patches import Patch
+
     from nbody.chaos import ftle_adaptive
 
     print("E10: stability map of the figure-eight neighbourhood")
@@ -267,8 +269,8 @@ def e10_chaos_map(quick):
         ad = ftle_adaptive(pos, vel, m, t_end, eta=0.02)
         t_ad = time.perf_counter() - t0
         cat_ad, thr = classify(ad, t_end)
-        entry = {"span": span, "adaptive_wall_s": t_ad,
-                 "adaptive_fractions": {CAT_NAMES[k]: float(np.mean(cat_ad == k)) for k in range(4)}}
+        fractions = {CAT_NAMES[k]: float(np.mean(cat_ad == k)) for k in range(4)}
+        entry = {"span": span, "adaptive_wall_s": t_ad, "adaptive_fractions": fractions}
         maps[label] = {"span": span, "cat_ad": cat_ad.reshape(n, n),
                        "lam": ad.lam_bound.reshape(n, n)}
         if label == "wide":
@@ -293,13 +295,15 @@ def e10_chaos_map(quick):
     fig, axs = plt.subplots(2, 2, figsize=(12, 10.5))
     sw = maps["wide"]["span"]
     ext_w = (-sw, sw, -sw, sw)
-    axs[0, 0].imshow(maps["fixed"]["cat"], origin="lower", extent=ext_w, cmap=cmap, vmin=0, vmax=3)
-    axs[0, 0].set_title(f"FIXED step T/300: {out['wide']['fixed_disrupted_fraction']:.0%} 'disrupt'\n"
+    wide = out["wide"]
+    cat_kw = {"origin": "lower", "extent": ext_w, "cmap": cmap, "vmin": 0, "vmax": 3}
+    axs[0, 0].imshow(maps["fixed"]["cat"], **cat_kw)
+    axs[0, 0].set_title(f"FIXED step T/300: {wide['fixed_disrupted_fraction']:.0%} 'disrupt'\n"
                         f"(blue = survived; "
-                        f"{out['wide']['spurious_escapes_fraction_of_fixed_disruptions']:.0%}"
+                        f"{wide['spurious_escapes_fraction_of_fixed_disruptions']:.0%}"
                         " of these escapes are numerical artefacts)")
-    axs[0, 1].imshow(maps["wide"]["cat_ad"], origin="lower", extent=ext_w, cmap=cmap, vmin=0, vmax=3)
-    axs[0, 1].set_title(f"ADAPTIVE steps: {out['wide']['adaptive_disrupted_fraction']:.0%} disrupt")
+    axs[0, 1].imshow(maps["wide"]["cat_ad"], **cat_kw)
+    axs[0, 1].set_title(f"ADAPTIVE steps: {wide['adaptive_disrupted_fraction']:.0%} disrupt")
     for ax, key in [(axs[1, 0], "wide"), (axs[1, 1], "zoom")]:
         s = maps[key]["span"]
         lam = np.where(maps[key]["cat_ad"] <= CHAOTIC, maps[key]["lam"], np.nan)
@@ -311,7 +315,8 @@ def e10_chaos_map(quick):
     for ax in axs.flat:
         ax.plot(0, 0, "c+", ms=10, mew=2)
         ax.set(xlabel="δvₓ of body 3", ylabel="δv_y of body 3")
-    fig.legend(handles=[Patch(color=c, label=l) for c, l in zip(CAT_COLORS, CAT_NAMES)],
+    fig.legend(handles=[Patch(color=col, label=name)
+                        for col, name in zip(CAT_COLORS, CAT_NAMES, strict=True)],
                loc="upper center", ncol=4, fontsize=9)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     fig.savefig(OUT / "e10_chaos_map.png", dpi=140)

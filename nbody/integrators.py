@@ -21,7 +21,7 @@ mass hierarchy, not just a generic acceleration function.
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import numpy as np
 

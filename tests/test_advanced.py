@@ -9,7 +9,6 @@ from nbody import scenarios as sc
 from nbody.adaptive import run_adaptive
 from nbody.chaos import accelerations_batched, ftle, ftle_adaptive
 from nbody.kepler import kepler_drift, stumpff
-from nbody.physics import total_energy
 from nbody.tree import accelerations_bh
 
 
@@ -28,7 +27,8 @@ class KeplerTests(unittest.TestCase):
     def test_hyperbolic_conserves_energy_and_momentum(self):
         r0, v0, mu = np.array([[1.0, 0, 0]]), np.array([[0.0, 2.0, 0.3]]), 1.0
         r, v = kepler_drift(r0, v0, mu, 3.7)
-        E = lambda r, v: 0.5 * np.sum(v ** 2) - mu / np.linalg.norm(r)
+        def E(r, v):
+            return 0.5 * np.sum(v ** 2) - mu / np.linalg.norm(r)
         self.assertAlmostEqual(E(r, v), E(r0, v0), places=12)
         np.testing.assert_allclose(np.cross(r, v), np.cross(r0, v0), atol=1e-12)
 

@@ -55,7 +55,7 @@ def draw_mark(ax, path, bodies, ring, scale=1.0):
                                          alpha=alpha, capstyle="round"))
     ax.add_collection(LineCollection(segs, colors=ORBIT(phase), linewidths=3.2 * scale,
                                      capstyle="round"))
-    for (x, y), c, size in zip(bodies, BODY, (260, 260, 330)):
+    for (x, y), c, size in zip(bodies, BODY, (260, 260, 330), strict=False):
         ax.scatter([x], [y], s=size * scale ** 2, color=c, edgecolors=ring,
                    linewidths=2.5 * scale, zorder=5)
 

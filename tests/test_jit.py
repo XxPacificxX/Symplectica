@@ -39,13 +39,14 @@ class JitMatchesNumpy(unittest.TestCase):
     def test_direct_gravity_small_and_large(self):
         for n in (10, 600):  # serial and multithreaded kernels
             s = sc.plummer(n, seed=n, softening=0.01)
-            ref, out = both(lambda: accelerations(s.pos, s.masses, 1.0, 0.01))
+            ref, out = both(lambda s=s: accelerations(s.pos, s.masses, 1.0, 0.01))
             np.testing.assert_allclose(out, ref, rtol=1e-11, atol=1e-12)
 
     def test_fixed_step_integrators(self):
         s = sc.figure_eight()
         for name in ("euler", "symplectic_euler", "leapfrog", "rk4", "yoshida4", "yoshida6"):
-            ref, out = both(lambda: run(s, name, 0.01, sc.FIGURE_EIGHT_PERIOD, n_records=50))
+            ref, out = both(lambda name=name: run(s, name, 0.01, sc.FIGURE_EIGHT_PERIOD,
+                                                  n_records=50))
             np.testing.assert_allclose(out.final_pos, ref.final_pos, atol=1e-10, err_msg=name)
             np.testing.assert_allclose(out.energies, ref.energies, rtol=1e-10, err_msg=name)
             np.testing.assert_allclose(out.times, ref.times, err_msg=name)
@@ -54,8 +55,8 @@ class JitMatchesNumpy(unittest.TestCase):
     def test_adaptive(self):
         T = sc.kepler_period()
         for sym in (False, True):
-            ref, out = both(lambda: run_adaptive(sc.kepler(0.9), "yoshida4", 0.05, 3 * T,
-                                                 symmetric=sym))
+            ref, out = both(lambda sym=sym: run_adaptive(sc.kepler(0.9), "yoshida4", 0.05,
+                                                         3 * T, symmetric=sym))
             self.assertEqual(out.extra["n_steps"], ref.extra["n_steps"])
             self.assertEqual(out.force_evals, ref.force_evals)
             np.testing.assert_allclose(out.extra["dts"], ref.extra["dts"], rtol=1e-8)
@@ -91,7 +92,7 @@ class JitMatchesNumpy(unittest.TestCase):
         np.testing.assert_allclose(out.com[0], ref.com[0], atol=1e-13)
         # same multiset of leaves (node numbering differs: BFS vs DFS)
         key = lambda t: sorted(tuple(sorted(t.order[a:a + c]))  # noqa: E731
-                               for a, c in zip(t.leaf_start, t.leaf_count) if c)
+                               for a, c in zip(t.leaf_start, t.leaf_count, strict=False) if c)
         self.assertEqual(key(out), key(ref))
         self.assertEqual(sorted(out.order.tolist()), list(range(3000)))
 

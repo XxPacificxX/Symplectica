@@ -119,7 +119,7 @@ def exp_figure_eight(quick):
         out[name] = {"return_error_first": float(ret[0]), "return_error_last": float(ret[-1]),
                      "final_rel_energy_error": float(r.rel_energy_error[-1])}
         if name == "yoshida4":
-            for b, c in zip(range(3), ["#1e88e5", "#e53935", "#43a047"]):
+            for b, c in zip(range(3), ["#1e88e5", "#e53935", "#43a047"], strict=False):
                 a2.plot(r.trajectory[:, b, 0], r.trajectory[:, b, 1], color=c, lw=0.6)
     a1.set(xlabel="period number", ylabel="‖x(kT) − x(0)‖",
            title=f"Return error, dt = T/1000, {periods} periods")
