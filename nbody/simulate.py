@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import _jit
 from .integrators import INTEGRATORS
 from .physics import accelerations, angular_momentum, total_energy
 from .scenarios import System
@@ -71,13 +72,37 @@ def run(system: System, integrator: str, dt: float, t_end: float,
     ``integrator`` is any key of ``INTEGRATORS`` or ``"wh"`` (Wisdom-Holman).
     The step count is rounded so the run ends exactly at ``t_end``.
     """
-    stepper = make_stepper(integrator)
     n_steps = max(1, int(round(t_end / dt)))
     dt = t_end / n_steps
     record_every = max(1, n_steps // n_records)
     m, G, eps = system.masses, system.G, system.softening
 
+    if _jit.active() and integrator in _jit.KIND:
+        kind = _jit.KIND[integrator]
+        t0 = time.perf_counter()
+        times, energies, ang, traj, pos, vel = _jit.run_fixed(
+            kind, np.ascontiguousarray(system.pos, dtype=float),
+            np.ascontiguousarray(system.vel, dtype=float), np.asarray(m, dtype=float),
+            float(G), float(eps) ** 2, dt, n_steps, record_every)
+        wall = time.perf_counter() - t0
+        steps_done = n_steps if np.all(np.isfinite(pos)) else int(round(times[-1] / dt))
+        return Result(integrator, dt, times, energies, ang, traj, pos, vel,
+                      steps_done * _jit.EVALS_PER_STEP[kind], wall, extra={"jit": True})
+
+    stepper = make_stepper(integrator)
     state = stepper.init(system)
+
+    if _jit.active() and integrator == "wh":
+        Q, V, _ = state
+        t0 = time.perf_counter()
+        times, energies, ang, traj, pos, vel, evals = _jit.run_wh(
+            np.ascontiguousarray(Q, dtype=float), np.ascontiguousarray(V, dtype=float),
+            np.asarray(m, dtype=float), float(G), dt, n_steps, record_every,
+            np.asarray(stepper.x_cm, dtype=float), np.asarray(stepper.v_cm, dtype=float))
+        wall = time.perf_counter() - t0
+        return Result(integrator, dt, times, energies, ang, traj, pos, vel, int(evals), wall,
+                      extra={"jit": True})
+
     times, energies, ang, traj = [], [], [], []
 
     def record(t):

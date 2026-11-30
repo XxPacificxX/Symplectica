@@ -1,0 +1,53 @@
+{
+  "mode": "full",
+  "python": "3.14.3",
+  "numpy": "2.4.4",
+  "numba": "0.68.1",
+  "threads": 8,
+  "cpu_count": 8,
+  "machine": "AMD64",
+  "rows": [
+    {
+      "workload": "direct gravity, N=4096",
+      "numpy_s": 0.899673600000142,
+      "numba_s": 0.032300800000029994,
+      "speedup": 27.852981969465354
+    },
+    {
+      "workload": "Barnes-Hut \u03b8=0.5, N=16384",
+      "numpy_s": 7.773797299999842,
+      "numba_s": 0.11973079999984293,
+      "speedup": 64.92729773800927
+    },
+    {
+      "workload": "solar system, Yoshida-4, 20 yr (10k steps)",
+      "numpy_s": 1.4996679000000768,
+      "numba_s": 0.026060099999995145,
+      "speedup": 57.54651363580171
+    },
+    {
+      "workload": "solar system, Wisdom-Holman, 20 yr",
+      "numpy_s": 6.018038499999875,
+      "numba_s": 0.04227349999996477,
+      "speedup": 142.35959880314832
+    },
+    {
+      "workload": "Pythagorean, adaptive Yoshida-6, t=100",
+      "numpy_s": 73.77541389999988,
+      "numba_s": 0.919572700000117,
+      "speedup": 80.22792966775818
+    },
+    {
+      "workload": "chaos map fixed-step, 15\u00b2 orbits",
+      "numpy_s": 5.039844299999913,
+      "numba_s": 0.984940800000004,
+      "speedup": 5.116900731495632
+    },
+    {
+      "workload": "chaos map adaptive, 15\u00b2 orbits",
+      "numpy_s": 23.394621800000095,
+      "numba_s": 3.473488300000099,
+      "speedup": 6.735195221472152
+    }
+  ]
+}

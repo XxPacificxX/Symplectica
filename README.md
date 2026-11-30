@@ -1,9 +1,16 @@
-# Symplectica
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img alt="Symplectica" src="assets/logo-light.svg" width="560">
+  </picture>
+</p>
 
-**Structure-preserving vs. classical integrators for gravitational N-body simulation: an empirical study.**
+<p align="center"><b>Structure-preserving vs. classical integrators for gravitational N-body
+simulation: an empirical study.</b></p>
 
 Symplectica is a readable, fully reproducible testbed for gravitational N-body simulation.
-It implements the main tools of the field from scratch in NumPy:
+It implements the main tools of the field from scratch in NumPy, with optional
+**Numba-compiled kernels** that run the same algorithms 5–140× faster:
 
 - **Integrators:** Euler, symplectic Euler, leapfrog, RK4, Yoshida-4 and Yoshida-6, plus the
   **Wisdom–Holman** mixed-variable symplectic map with an exact universal-variable Kepler solver.
@@ -12,6 +19,10 @@ It implements the main tools of the field from scratch in NumPy:
   (O(N log N)).
 - **Chaos diagnostics:** Lyapunov exponents and disruption times for thousands of three-body
   systems integrated in a single batch, each with its own adaptive time step.
+
+📄 **Paper:** [Structure, Order, and Close Encounters: An Empirical Study of Integrators for
+Gravitational N-Body Simulation](paper/symplectica.pdf) (10 pages, rebuilt by
+`python paper/build_paper.py`)
 
 The central question:
 
@@ -30,10 +41,12 @@ The central question:
 | **E6** | Solar system, **Wisdom–Holman** | At large steps (dt = 0.05 yr), 400× more accurate than Yoshida-4 and Yoshida-6. Over 2000 yr, energy error stays at 3×10⁻⁸. |
 | **E7** | Kepler e = 0.9, adaptive steps | Naive adaptive: energy error grows 8.6×. **Time-symmetric**: flat (0.00493 → 0.00493). |
 | **E8** | **Pythagorean three-body problem** | Fixed step fails at t ≈ 2 (2200% energy error). Adaptive Yoshida-6 reaches 6×10⁻⁷ and reproduces the known outcome. |
-| **E9** | **Barnes–Hut** tree, N up to 16,384 | Cost ∝ N^1.46 vs N^1.95 for direct summation. At N = 16,384: 12.7× fewer interactions, 1.9× faster. |
-| **E10** | **Stability map** around the figure-eight | **Fixed steps fake escapes.** 47% of the "disruptions" a fixed step reports are numerical artefacts. |
+| **E9** | **Barnes–Hut** tree, N up to 131,072 | Cost ∝ N^1.30 vs N^1.91 for direct summation. At N = 131,072: 63× fewer interactions, 10× faster. |
+| **E10** | **Stability map** around the figure-eight | **Fixed steps fake escapes.** 48% of the "disruptions" a fixed step reports are numerical artefacts. |
+| **Perf** | NumPy vs. Numba kernels | Same results to round-off, **5–142× faster**. The full study runs in about 6 minutes. |
 
-All numbers come from `results/summary.json` and `results/summary_advanced.json`.
+All numbers come from `results/summary.json`, `results/summary_advanced.json` and
+`results/benchmark_jit.json`.
 
 # Part I: Integrator fundamentals (E1–E5)
 
@@ -112,11 +125,12 @@ interaction, which is applied as kicks. The energy error then scales as ε·dt²
   than leapfrog's, as theory predicts.
 - **Long-term behaviour:** over **2000 years** at dt = 0.01 yr (about 24 steps per Mercury
   orbit), the energy error stays bounded at 3×10⁻⁸ and angular momentum is conserved to
-  6×10⁻¹⁴.
-- **Honest caveat on cost:** in this pure-Python implementation, each Wisdom–Holman step costs
-  about 7× a leapfrog step because of the iterative Kepler solve. Per second of wall time it
-  therefore wins only at large time steps. At tight tolerances, Yoshida-4 and Yoshida-6 are
-  competitive here. Compiled codes (e.g. WHFast) remove most of this overhead.
+  3×10⁻¹⁴. This takes 0.6 s with the compiled kernels.
+- **Cost:** with compiled kernels, a Wisdom–Holman step costs about 1.6× a Yoshida-4 step
+  (0.006 s vs 0.003 s for 2000 steps). At moderate accuracy (|ΔE/E| ≈ 10⁻⁶) it is therefore
+  2–3× cheaper than Yoshida-4. At very tight tolerances (≤ 10⁻⁹), Yoshida-6's higher order wins.
+  In the pure-NumPy version, the Python overhead of the iterative Kepler solve hid this
+  advantage: a Wisdom–Holman step there cost 7× a leapfrog step.
 
 ### E7: Time-symmetric adaptive stepping
 ![E7](results/e7_adaptive_kepler.png)
@@ -143,8 +157,8 @@ its extremely close encounters: the adaptive step varies from 0.05 down to **6×
 - **Fixed step:** fixed-step Yoshida-4 (dt = 10⁻³) fails at the first close encounter
   (t ≈ 2). The energy error jumps to 2200% and all three bodies fly apart, which is
   physically wrong.
-- **Adaptive:** time-symmetric Yoshida-6 (η = 0.03, 34,707 steps) keeps |ΔE/E| ≤ 6×10⁻⁷ up to
-  t = 100.
+- **Adaptive:** time-symmetric Yoshida-6 (η = 0.03, 34,668 steps) keeps |ΔE/E| ≤ 6×10⁻⁷ up to
+  t = 100. This takes 0.8 s compiled, vs 74 s in pure NumPy.
 - **Outcome:** the run reproduces the known result (Szebehely & Peters 1967). Bodies 4 and 5
   form a **bound binary** (pair energy −18.7), and the lightest body (m = 3) is **ejected**,
   ending 75 units from the centre of mass by t = 100. A convergence study confirmed this
@@ -153,9 +167,13 @@ its extremely close encounters: the adaptive step varies from 0.05 down to **6×
 ### E9: Barnes–Hut tree code
 ![E9](results/e9_barnes_hut.png)
 
-The vectorised Barnes–Hut walk processes every (particle, node) pair of a tree level at once,
-so the Python loop runs about depth ≈ 15 times instead of N times. Results on a softened
-Plummer sphere:
+There are two implementations of the same algorithm:
+- **NumPy:** the walk processes every (particle, node) pair of a tree level at once, so the
+  Python loop runs about depth ≈ 15 times instead of N times.
+- **Numba:** both the tree build (breadth-first, counting sort into octants) and the walk (one
+  thread per particle, explicit stack) are compiled. Interaction counts are identical.
+
+Results on a softened Plummer sphere:
 
 | θ | median force error | 99th pct | interactions / particle |
 |---|---|---|---|
@@ -163,20 +181,21 @@ Plummer sphere:
 | 0.5 | 2.0×10⁻³ | 8.9×10⁻³ | 804 |
 | 1.0 | 1.4×10⁻² | 9.7×10⁻² | 247 |
 
-- **Scaling (θ = 0.5):** time ∝ N^1.46 for Barnes–Hut vs N^1.95 for direct summation. Below
-  N ≈ 15,000 the measured exponent is still above the asymptotic N log N.
-- **N = 16,384:** 21 M interactions vs 268 M (12.7× fewer), and 5.9 s vs 11.2 s.
-- **Crossover:** Barnes–Hut overtakes direct summation at about N ≈ 6,000. The large
-  interaction saving shrinks to a 1.9× speed-up because NumPy gather/scatter is slower per
-  interaction than the dense direct kernel. That cost is specific to the implementation, not
-  the algorithm.
+With compiled kernels on 8 threads:
+- **Scaling (θ = 0.5):** time ∝ N^1.30 for Barnes–Hut vs N^1.91 for direct summation, fitted
+  over N = 1,024–131,072.
+- **N = 131,072:** 271 M interactions vs 17.2 billion (63× fewer), and **2.0 s vs 20.6 s**.
+- **Crossover:** Barnes–Hut overtakes direct summation at about N ≈ 2,000.
+- **Compared with pure NumPy:** the NumPy version crossed over only at N ≈ 6,000, with a 1.9×
+  speed-up at N = 16,384, because gather/scatter overhead hid most of the 13× interaction
+  saving. Compiling the code lets the algorithmic advantage show.
 
 ### E10: Stability map, and why fixed steps lie
 ![E10](results/e10_chaos_map.png)
 
 The experiment perturbs body 3's velocity in the figure-eight orbit by (δvₓ, δv_y), keeping
-total momentum zero. It then integrates a 41×41 grid of systems for 30 periods and classifies
-each one:
+total momentum zero. It then integrates a 61×61 grid of systems (3,721 orbits, each with a
+shadow copy) for 30 periods and classifies each one:
 
 - **regular:** stays bound, and λ decays like log t / t
 - **chaotic:** stays bound, with λ above that floor
@@ -186,7 +205,7 @@ each one:
 **The main finding is negative, and it matters.** The first version of this map used a fixed
 step (T/300), as many quick studies do. It reported that 89% of the wide grid disrupts, and the
 result was stable when the step was halved (99.3% agreement). But the median energy error at
-the moment of "disruption" was 29, i.e. 2900%. Re-integrating sample points with adaptive
+the moment of "disruption" was about 30, i.e. 3000%. Re-integrating sample points with adaptive
 Yoshida-6 showed that **every** sampled disruption in the ±0.03 region was fake: the triple
 stays bound with |ΔE/E| < 10⁻⁵.
 
@@ -194,16 +213,19 @@ The production map therefore uses a **batched per-system adaptive integrator**. 
 has its own dt, the base and shadow copies share it, and finished or escaped systems drop out
 of the batch.
 
-| ±0.3 grid (1681 systems) | fixed step | adaptive |
+| ±0.3 grid (3,721 systems) | fixed step | adaptive |
 |---|---|---|
-| disrupted | 89% | **42%** |
-| chaotic, bound | n/a (λ meaningless) | 42% |
+| disrupted | 89% | **41%** |
+| chaotic, bound | n/a (λ meaningless) | 43% |
 | regular, bound | 11% | 10% |
-| unreliable (flagged) | not detected | 5% |
+| unreliable (flagged) | not detected | 6% |
 
-- **Spurious escapes:** 47% of fixed-step disruptions are numerical artefacts.
-- **Close in:** in the ±0.03 neighbourhood, nothing disrupts within 30 periods. 31% of orbits
-  are regular, forming a band through the exact figure-eight, and 68% are chaotic but bound.
+- **Spurious escapes:** 48% of fixed-step disruptions are numerical artefacts.
+- **Close in:** in the ±0.03 neighbourhood, only 1 of 3,721 orbits disrupts within 30
+  periods. 31% are regular, forming a band through the exact figure-eight, and 67% are chaotic
+  but bound.
+- **Run time:** the whole map (3,721 + 3,721 adaptive orbits, plus the fixed-step comparison)
+  takes about 170 s compiled. The earlier 41×41 NumPy version needed about 18 minutes.
 - **What fixed steps got right:** they did recover the *regular* island, because regular orbits
   avoid close encounters. They misclassify exactly the chaotic orbits that pass through near
   collisions.
@@ -211,6 +233,34 @@ of the batch.
 **Methodological takeaway:** a stability map computed with fixed steps can look converged
 under step halving while being dominated by integration failure. Check energy at the event
 itself, not just at the end of the run.
+
+# Part III: Performance
+
+![Benchmark](results/benchmark_jit.png)
+
+`nbody/_jit.py` contains Numba-compiled versions of every hot path. Each follows the NumPy code
+operation for operation, and **`tests/test_jit.py` runs every kernel both ways** and checks
+they agree. Positions match to 10⁻¹⁰, interaction counts and step counts match exactly, and
+Lyapunov exponents match to 10⁻⁴: they are inherently ill-conditioned, since they measure a
+10⁻⁸ separation as a difference of O(1) numbers.
+
+| Workload | NumPy | Numba | Speed-up |
+|---|---|---|---|
+| Wisdom–Holman, solar system, 20 yr | 6.0 s | 0.042 s | **142×** |
+| Pythagorean problem, adaptive Yoshida-6, t = 100 | 74 s | 0.92 s | **80×** |
+| Barnes–Hut θ = 0.5, N = 16,384 | 7.8 s | 0.12 s | **65×** |
+| Yoshida-4, solar system, 10k steps | 1.5 s | 0.026 s | **58×** |
+| Direct gravity, N = 4,096 | 0.90 s | 0.032 s | **28×** |
+| Chaos map, adaptive, 15² orbits | 23 s | 3.5 s | 6.7× |
+| Chaos map, fixed step, 15² orbits | 5.0 s | 0.98 s | 5.1× |
+
+*Python 3.14, NumPy 2.4, Numba 0.68, 8 threads, compile time excluded.*
+
+**Why the speed-ups differ:** the gain is largest where the NumPy code paid Python overhead on
+every step of a small system (Wisdom–Holman, adaptive stepping), and smallest for the chaos
+maps, whose NumPy version was already vectorised across thousands of systems. Numba is
+**optional**. Without it, or with `NBODY_DISABLE_JIT=1`, everything runs on the NumPy path, and
+CI tests both.
 
 ## Integrators
 
@@ -229,20 +279,19 @@ for simplicity, so the leapfrog cost figures here are conservative.
 
 ## Running it
 
-Requires Python ≥ 3.10, NumPy and Matplotlib.
+Requires Python ≥ 3.10, NumPy and Matplotlib. Numba is optional but recommended.
 
 ```powershell
-python -m pip install -e .                         # or: python -m pip install -r requirements.txt
-python -m unittest -v                              # 20 tests, about 8 s
-python experiments/run_experiments.py              # Part I, about 30 s
-python experiments/advanced_experiments.py         # Part II, about 25 min of CPU
-python experiments/advanced_experiments.py --quick # Part II smoke test, about 2 min
+python -m pip install -e ".[fast]"                 # with Numba; use -e . for NumPy only
+python -m unittest -v                              # 28 tests, about 3 s
+python experiments/run_experiments.py              # Part I, about 10 s
+python experiments/advanced_experiments.py         # Part II, about 4 min compiled
+python experiments/advanced_experiments.py --quick # Part II smoke test
 python experiments/advanced_experiments.py --only e9
+python experiments/benchmark_jit.py                # Part III, NumPy vs Numba
 ```
 
-Note: `summary_advanced.json` records wall times. The E8 value in the committed file (about
-123,000 s) is meaningless because the machine was asleep during that run. Measured on an idle
-machine, E8 takes about 65 s.
+The first run compiles the kernels (about 1 minute). They are cached afterwards.
 
 Use in your own code:
 
@@ -264,9 +313,12 @@ nbody/tree.py            Barnes-Hut octree with a vectorised walk
 nbody/chaos.py           batched Lyapunov exponents, disruption times, batched adaptive stepping
 nbody/scenarios.py       Kepler, figure-eight, Pythagorean, solar system, Plummer
 nbody/simulate.py        fixed-step driver
-experiments/             scripts that regenerate every figure and number
-tests/                   20 unit tests
+nbody/_jit.py            optional Numba kernels for all of the above
+experiments/             scripts that regenerate every figure and number (incl. benchmark)
+tests/                   28 unit tests (7 check the compiled kernels against NumPy)
 results/                 figures + JSON summaries
+assets/                  logo, generated from the figure-eight orbit by make_logo.py
+paper/                   research paper (PDF) and its build script
 ```
 
 ## Limitations and future work
@@ -275,12 +327,12 @@ results/                 figures + JSON summaries
   Kustaanheimo–Stiefel or algorithmic regularisation would remove the 10⁻⁸ steps seen in E8.
 - **Tree code:** Barnes–Hut uses monopoles only. Quadrupole moments would allow larger θ at
   the same accuracy.
-- **Wisdom–Holman:** the Kepler solver is pure Python. A symplectic corrector (Wisdom et al.
-  1996) would raise the effective order.
-- **Stability map:** 5% of the wide grid is still flagged unreliable. Regularisation would
+- **Wisdom–Holman:** a symplectic corrector (Wisdom et al. 1996) would raise the effective
+  order.
+- **Stability map:** 6% of the wide grid is still flagged unreliable. Regularisation would
   remove these cases.
-- **Speed:** a compiled kernel (Numba, C) would make the speed comparisons in E6 and E9 reflect
-  the algorithms rather than Python overhead.
+- **Speed:** the compiled kernels are multithreaded on the CPU. A GPU kernel (e.g. CUDA via
+  Numba) would be the next step for N ≳ 10⁶.
 - The solar-system setup uses coplanar orbits at perihelion. It is a realistic test
   configuration, **not** an ephemeris, and should not be used for real astronomical prediction.
 

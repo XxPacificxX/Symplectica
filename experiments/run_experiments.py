@@ -187,6 +187,8 @@ def main():
     p.add_argument("--quick", action="store_true", help="short runs for a smoke test")
     args = p.parse_args()
     OUT.mkdir(exist_ok=True)
+    from nbody import _jit
+    _jit.warmup()  # keep JIT compilation out of the timings
     summary = {
         "mode": "quick" if args.quick else "full",
         "E1_energy_drift": exp_energy_drift(args.quick),

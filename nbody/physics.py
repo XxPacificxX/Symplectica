@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import _jit
+
 
 def accelerations(pos: np.ndarray, masses: np.ndarray, G: float = 1.0,
                   softening: float = 0.0, block: int = 512) -> np.ndarray:
@@ -17,8 +19,15 @@ def accelerations(pos: np.ndarray, masses: np.ndarray, G: float = 1.0,
     a_i = G * sum_{j != i} m_j (r_j - r_i) / (|r_j - r_i|^2 + eps^2)^(3/2)
 
     Large N is processed in row blocks to bound memory at O(block * N).
+    Uses the compiled kernel from ``_jit`` when Numba is available.
     """
     n = len(pos)
+    if _jit.active():
+        pos = np.ascontiguousarray(pos, dtype=float)
+        m = np.ascontiguousarray(masses, dtype=float)
+        if n >= 256:
+            return _jit.acc_parallel(pos, m, float(G), float(softening) ** 2)
+        return _jit.acc_serial(pos, m, float(G), float(softening) ** 2)
     if n <= block:
         return _acc_rows(pos, pos, masses, G, softening, 0)
     out = np.empty_like(pos)
