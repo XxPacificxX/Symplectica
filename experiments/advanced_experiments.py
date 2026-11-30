@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from nbody import accelerations, run  # noqa: E402
+from nbody import _jit, accelerations, run  # noqa: E402
 from nbody import scenarios as sc  # noqa: E402
 from nbody.adaptive import run_adaptive  # noqa: E402
 from nbody.chaos import ftle  # noqa: E402
@@ -196,7 +196,8 @@ def e9_barnes_hut(quick):
         acc_res["interactions_per_particle"].append(
             (st["cell_interactions"] + st["direct_interactions"]) / len(s.pos))
 
-    Ns = [256, 512, 1024, 2048, 4096] if quick else [256, 512, 1024, 2048, 4096, 8192, 16384]
+    Ns = ([256, 512, 1024, 2048, 4096] if quick else
+          [256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072])
     scal = {"N": Ns, "direct_s": [], "bh_s": [], "bh_interactions": []}
     for N in Ns:
         p = sc.plummer(N, seed=1, softening=eps)
@@ -253,7 +254,7 @@ def e10_chaos_map(quick):
 
     print("E10: stability map of the figure-eight neighbourhood")
     T = sc.FIGURE_EIGHT_PERIOD
-    n = 15 if quick else 41
+    n = 15 if quick else 61
     periods = 10 if quick else 30
     t_end = periods * T
     out = {"grid": n, "periods": periods}
@@ -294,7 +295,9 @@ def e10_chaos_map(quick):
     ext_w = (-sw, sw, -sw, sw)
     axs[0, 0].imshow(maps["fixed"]["cat"], origin="lower", extent=ext_w, cmap=cmap, vmin=0, vmax=3)
     axs[0, 0].set_title(f"FIXED step T/300: {out['wide']['fixed_disrupted_fraction']:.0%} 'disrupt'\n"
-                        "(blue = survived; almost all escapes are numerical artefacts)")
+                        f"(blue = survived; "
+                        f"{out['wide']['spurious_escapes_fraction_of_fixed_disruptions']:.0%}"
+                        " of these escapes are numerical artefacts)")
     axs[0, 1].imshow(maps["wide"]["cat_ad"], origin="lower", extent=ext_w, cmap=cmap, vmin=0, vmax=3)
     axs[0, 1].set_title(f"ADAPTIVE steps: {out['wide']['adaptive_disrupted_fraction']:.0%} disrupt")
     for ax, key in [(axs[1, 0], "wide"), (axs[1, 1], "zoom")]:
@@ -327,6 +330,8 @@ def main():
     p.add_argument("--only", choices=list(EXPERIMENTS))
     args = p.parse_args()
     OUT.mkdir(exist_ok=True)
+    _jit.warmup()  # keep JIT compilation out of the timings
+    print(f"  compiled kernels: {'on' if _jit.active() else 'off (pure NumPy)'}")
     path = OUT / "summary_advanced.json"
     summary = json.loads(path.read_text()) if path.exists() else {}
     for key, fn in EXPERIMENTS.items():
@@ -335,6 +340,7 @@ def main():
         t = time.perf_counter()
         summary[key] = fn(args.quick)
         summary[key]["mode"] = "quick" if args.quick else "full"
+        summary[key]["jit"] = _jit.active()
         print(f"  ({time.perf_counter() - t:.0f}s)")
     path.write_text(json.dumps(summary, indent=2))
     print("  wrote results/summary_advanced.json")

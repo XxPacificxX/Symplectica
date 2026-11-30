@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import _jit
 from .integrators import INTEGRATORS
 
 
@@ -52,6 +53,17 @@ class ChaosResult:
     rel_energy_error: np.ndarray  # (B,) |dE/E| at disruption (or run end if bound)
     times: np.ndarray          # history sample times (if history=True)
     history: np.ndarray        # (n_samples, B) running lambda(t)
+
+
+def _run_jit(pos0, vel0, masses, G, delta, d0, integrator, adaptive, eta, dt, n_steps, t_end,
+             renorm_every, r_disrupt, stop_on_disrupt, max_iters) -> ChaosResult:
+    f = lambda a: np.ascontiguousarray(a, dtype=float)  # noqa: E731
+    lam, lam_b, t_dis, r_max, dE = _jit.ftle_batch(
+        f(pos0), f(vel0), f(pos0 + d0 * delta[..., 0]), f(vel0 + d0 * delta[..., 1]),
+        f(masses), float(G), _jit.KIND[integrator], bool(adaptive), float(eta), float(dt),
+        int(n_steps), float(t_end), int(renorm_every), float(d0), float(r_disrupt),
+        bool(stop_on_disrupt), int(max_iters))
+    return ChaosResult(lam, lam_b, t_dis, r_max, dE, np.array([]), np.array([]))
 
 
 def timescale_batched(pos, vel, masses, G=1.0):
@@ -86,6 +98,10 @@ def ftle_adaptive(pos0: np.ndarray, vel0: np.ndarray, masses: np.ndarray, t_end:
 
     delta = rng.normal(size=(B,) + pos0.shape[1:] + (2,))
     delta /= np.sqrt((delta ** 2).reshape(B, -1).sum(1))[:, None, None, None]
+
+    if _jit.active() and integrator in _jit.KIND:
+        return _run_jit(pos0, vel0, masses, G, delta, d0, integrator, True, eta, 0.0, 0,
+                        t_end, renorm_every, r_disrupt, True, max_iters)
 
     E0 = energy_batched(pos0, vel0, masses, G)
     lam = np.full(B, np.nan)
@@ -150,6 +166,12 @@ def ftle(pos0: np.ndarray, vel0: np.ndarray, masses: np.ndarray, dt: float, t_en
 
     delta = rng.normal(size=(B,) + pos0.shape[1:] + (2,))
     delta /= np.sqrt((delta ** 2).reshape(B, -1).sum(1))[:, None, None, None]
+
+    if _jit.active() and integrator in _jit.KIND and not history:
+        n_steps = int(round(t_end / dt))
+        return _run_jit(pos0, vel0, masses, G, delta, d0, integrator, False, 0.0, dt, n_steps,
+                        n_steps * dt, renorm_every, r_disrupt, False, 0)
+
     xs, vs = pos0 + d0 * delta[..., 0], vel0 + d0 * delta[..., 1]
 
     # integrate base and shadow together as one batch of 2B systems

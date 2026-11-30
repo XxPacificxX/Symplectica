@@ -19,6 +19,7 @@ import time
 
 import numpy as np
 
+from . import _jit
 from .integrators import INTEGRATORS
 from .physics import accelerations, angular_momentum, total_energy
 from .scenarios import System
@@ -39,8 +40,22 @@ def timescale(pos, vel, masses, G=1.0):
 def run_adaptive(system: System, base: str = "leapfrog", eta: float = 0.02,
                  t_end: float = 1.0, symmetric: bool = True, record_every: int = 10,
                  max_iter: int = 8, rtol: float = 1e-10, max_steps: int = 5_000_000) -> Result:
-    step = INTEGRATORS[base]
     m, G, eps = system.masses, system.G, system.softening
+    label = f"{'sym' if symmetric else 'naive'}-adaptive-{base}"
+
+    if _jit.active() and base in _jit.KIND:
+        w0 = time.perf_counter()
+        times, energies, ang, traj, pos, vel, dts, evals = _jit.run_adaptive(
+            _jit.KIND[base], np.ascontiguousarray(system.pos, dtype=float),
+            np.ascontiguousarray(system.vel, dtype=float), np.asarray(m, dtype=float),
+            float(G), float(eps) ** 2, float(eta), float(t_end), bool(symmetric),
+            int(max_iter), float(rtol), int(record_every), int(max_steps))
+        wall = time.perf_counter() - w0
+        return Result(label, float(np.mean(dts)), times, energies, ang, traj, pos, vel,
+                      int(evals), wall,
+                      extra={"dts": dts, "n_steps": len(dts), "eta": eta, "jit": True})
+
+    step = INTEGRATORS[base]
     evals = 0
 
     def acc(x):
@@ -86,7 +101,6 @@ def run_adaptive(system: System, base: str = "leapfrog", eta: float = 0.02,
                 break
     wall = time.perf_counter() - w0
 
-    label = f"{'sym' if symmetric else 'naive'}-adaptive-{base}"
     return Result(label, float(np.mean(dts)), np.array(times), np.array(energies), np.array(ang),
                   np.array(traj), pos, vel, evals, wall,
                   extra={"dts": np.array(dts), "n_steps": n, "eta": eta})

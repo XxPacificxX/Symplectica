@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import _jit
+
 
 def stumpff(z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Stumpff functions C(z), S(z), using a series near z = 0 for stability."""
@@ -38,6 +40,10 @@ def stumpff(z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 def kepler_drift(r0: np.ndarray, v0: np.ndarray, mu: float, dt: float,
                  tol: float = 1e-15, max_iter: int = 60) -> tuple[np.ndarray, np.ndarray]:
     """Propagate K Kepler orbits (arrays of shape (K, 3)) by ``dt``."""
+    if _jit.active():
+        return _jit.kepler_drift(np.ascontiguousarray(r0, dtype=float),
+                                 np.ascontiguousarray(v0, dtype=float),
+                                 float(mu), float(dt), float(tol), int(max_iter))
     r0n = np.linalg.norm(r0, axis=1)
     v2 = np.einsum("ij,ij->i", v0, v0)
     rdotv = np.einsum("ij,ij->i", r0, v0)

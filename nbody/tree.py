@@ -19,6 +19,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import _jit
+
 
 @dataclass
 class Octree:
@@ -43,6 +45,11 @@ def build_octree(pos: np.ndarray, masses: np.ndarray, leaf_size: int = 8,
     lo, hi = pos.min(0), pos.max(0)
     center0 = (lo + hi) / 2
     half0 = 0.5 * float(np.max(hi - lo)) * (1 + 1e-9) + 1e-300
+
+    if _jit.active():
+        return Octree(*_jit.build_tree(np.ascontiguousarray(pos, dtype=float),
+                                       np.asarray(masses, dtype=float), center0, half0,
+                                       int(leaf_size), int(max_depth)))
 
     com, mass, center, half = [], [], [], []
     child_start, child_count, children = [], [], []
@@ -109,6 +116,16 @@ def accelerations_bh(pos: np.ndarray, masses: np.ndarray, G: float = 1.0,
     """Barnes-Hut accelerations. ``theta`` = 0 reproduces direct summation."""
     tree = build_octree(pos, masses, leaf_size)
     n = len(pos)
+    if _jit.active():
+        acc, n_cell, n_direct = _jit.bh_walk(
+            np.ascontiguousarray(pos, dtype=float), np.asarray(masses, dtype=float),
+            float(G), float(softening) ** 2, float(theta), tree.com, tree.mass, tree.center,
+            tree.half, tree.child_start, tree.child_count, tree.children, tree.leaf_start,
+            tree.leaf_count, tree.order)
+        if return_stats:
+            return acc, {"cell_interactions": int(n_cell), "direct_interactions": int(n_direct),
+                         "nodes": tree.n_nodes}
+        return acc
     eps2 = softening ** 2
     acc = np.zeros_like(pos)
     n_cell = n_direct = 0
