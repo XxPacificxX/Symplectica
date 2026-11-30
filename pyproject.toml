@@ -10,10 +10,6 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "matplotlib>=3.7"]
-
-[project.optional-dependencies]
-fast = ["numba>=0.60"]  # compiled kernels, 5-142x faster; NumPy fallback without it
-dev = ["ruff>=0.6"]
 keywords = ["n-body", "gravity", "symplectic", "celestial mechanics", "barnes-hut", "chaos"]
 classifiers = [
     "License :: OSI Approved :: MIT License",
@@ -21,6 +17,12 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Astronomy",
     "Topic :: Scientific/Engineering :: Physics",
 ]
+
+# Keep this table after every plain [project] key: a TOML table header claims
+# all following lines until the next header.
+[project.optional-dependencies]
+fast = ["numba>=0.60"]  # compiled kernels, 5-142x faster; NumPy fallback without it
+dev = ["ruff>=0.6"]
 
 [tool.setuptools]
 packages = ["nbody"]
