@@ -24,6 +24,7 @@ class System:
     masses: np.ndarray
     G: float = 1.0
     softening: float = 0.0
+    c_light: float = 0.0  # > 0 adds the 1PN general-relativity term (Wisdom-Holman only)
 
     def to_com_frame(self) -> System:
         """Shift to centre-of-mass position and velocity = 0."""
@@ -31,7 +32,7 @@ class System:
         r_cm = (self.masses[:, None] * self.pos).sum(0) / M
         v_cm = (self.masses[:, None] * self.vel).sum(0) / M
         return System(self.name, self.pos - r_cm, self.vel - v_cm,
-                      self.masses.copy(), self.G, self.softening)
+                      self.masses.copy(), self.G, self.softening, self.c_light)
 
 
 # ---------------------------------------------------------------- two-body
@@ -116,17 +117,27 @@ PLANETS = [
     ("Saturn",  9.537, 0.0542, 2.858e-4),
 ]
 G_AU_YR_MSUN = 4 * np.pi ** 2  # G in AU^3 / (M_sun yr^2)
+C_LIGHT_AU_YR = 63241.07708  # speed of light in AU per Julian year (IAU 2012 au)
 
 
-def solar_system() -> System:
-    """Sun plus six planets, each placed at perihelion in the ecliptic plane.
+def solar_system(planets: list[str] | None = None, gr: bool = False) -> System:
+    """Sun plus planets, each placed at perihelion in the ecliptic plane.
 
+    ``planets`` selects a subset by name (default: all six). Each planet keeps
+    its perihelion direction from the full system regardless of the subset.
+    ``gr=True`` enables the first post-Newtonian correction from the Sun.
     Perihelion longitudes are spread out deterministically; this is a
     physically realistic test configuration, not an ephemeris.
     """
     G = G_AU_YR_MSUN
+    names = [p[0] for p in PLANETS] if planets is None else planets
+    unknown = set(names) - {p[0] for p in PLANETS}
+    if unknown:
+        raise ValueError(f"unknown planets: {sorted(unknown)}")
     pos, vel, masses = [[0.0, 0, 0]], [[0.0, 0, 0]], [1.0]
-    for k, (_, a, e, m) in enumerate(PLANETS):
+    for k, (name, a, e, m) in enumerate(PLANETS):
+        if name not in names:
+            continue
         r_p = a * (1 - e)
         v_p = np.sqrt(G * (1 + m) * (1 + e) / r_p)
         phi = 2.399963 * k  # golden-angle spacing
@@ -134,8 +145,9 @@ def solar_system() -> System:
         pos.append([r_p * c, r_p * s, 0.0])
         vel.append([-v_p * s, v_p * c, 0.0])
         masses.append(m)
-    return System("solar_system", np.array(pos), np.array(vel),
-                  np.array(masses), G=G).to_com_frame()
+    label = "solar_system" if planets is None else "sun+" + "+".join(names)
+    return System(label, np.array(pos), np.array(vel), np.array(masses), G=G,
+                  c_light=C_LIGHT_AU_YR if gr else 0.0).to_com_frame()
 
 
 # ------------------------------------------------------------ star cluster

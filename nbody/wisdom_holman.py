@@ -17,6 +17,17 @@ eps * dt^2 with eps ~ m_planet / m_star, instead of dt^2 for a plain leapfrog.
 The step is the symmetric composition
     sun(dt/2) int(dt/2) kep(dt) int(dt/2) sun(dt/2)
 and is second order, symplectic and time-reversible.
+
+General relativity (optional, ``System.c_light > 0``): the dominant first
+post-Newtonian effect of the central mass on each planet is added to the
+interaction kick as the central acceleration
+
+    a_GR = -3 G m_0 h^2 / (c^2 |Q|^5) Q,     h = |Q x V|
+
+This is the extra term 3 G m_0 u^2 / c^2 of the Schwarzschild orbit equation
+d^2u/dphi^2 + u = G m_0 / h^2 + 3 G m_0 u^2 / c^2 (u = 1/r), written as a
+force. Because it is central, the kick leaves h unchanged, and it reproduces
+the Schwarzschild perihelion advance of 6 pi G m_0 / (c^2 a (1 - e^2)) per orbit.
 """
 
 from __future__ import annotations
@@ -27,12 +38,21 @@ from .kepler import kepler_drift
 from .physics import accelerations
 
 
+def gr_acceleration(Q: np.ndarray, V: np.ndarray, mu: float, c: float) -> np.ndarray:
+    """1PN central-mass correction for heliocentric positions Q (K, 3)."""
+    h = np.cross(Q, V)
+    h2 = np.einsum("ij,ij->i", h, h)
+    r2 = np.einsum("ij,ij->i", Q, Q)
+    return (-3.0 * mu * h2 / (c * c * r2 * r2 * np.sqrt(r2)))[:, None] * Q
+
+
 class WisdomHolmanStepper:
     name = "wh"
 
     def init(self, system):
         m = system.masses
         self.m, self.G = m, system.G
+        self.c_light = float(getattr(system, "c_light", 0.0))
         self.force_evals = 0
         M = m.sum()
         self.x_cm = (m[:, None] * system.pos).sum(0) / M
@@ -50,14 +70,20 @@ class WisdomHolmanStepper:
         self._cache = (Q, a)
         return a
 
+    def _kick(self, Q, V):
+        a = self._acc(Q)
+        if self.c_light > 0:
+            a = a + gr_acceleration(Q, V, self.G * self.m[0], self.c_light)
+        return a
+
     def step(self, state, dt):
         Q, V, t = state
         m0, mp = self.m[0], self.m[1:]
-        V = V + 0.5 * dt * self._acc(Q)
+        V = V + 0.5 * dt * self._kick(Q, V)
         Q = Q + 0.5 * dt * (mp[:, None] * V).sum(0) / m0
         Q, V = kepler_drift(Q, V, self.G * m0, dt)
         Q = Q + 0.5 * dt * (mp[:, None] * V).sum(0) / m0
-        V = V + 0.5 * dt * self._acc(Q)
+        V = V + 0.5 * dt * self._kick(Q, V)
         return (Q, V, t + dt)
 
     def cartesian(self, state):

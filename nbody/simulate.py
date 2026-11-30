@@ -26,6 +26,7 @@ class Result:
     force_evals: int
     wall_time: float
     extra: dict = field(default_factory=dict)
+    vel_trajectory: np.ndarray | None = None  # (n_records, N, 3) for fixed-step runs
 
     @property
     def rel_energy_error(self) -> np.ndarray:
@@ -71,23 +72,27 @@ def run(system: System, integrator: str, dt: float, t_end: float,
 
     ``integrator`` is any key of ``INTEGRATORS`` or ``"wh"`` (Wisdom-Holman).
     The step count is rounded so the run ends exactly at ``t_end``.
+    Relativistic systems (``system.c_light > 0``) require ``"wh"``.
     """
     n_steps = max(1, int(round(t_end / dt)))
     dt = t_end / n_steps
     record_every = max(1, n_steps // n_records)
     m, G, eps = system.masses, system.G, system.softening
+    if system.c_light > 0 and integrator != "wh":
+        raise ValueError("the general-relativity term is implemented for integrator='wh' only")
 
     if _jit.active() and integrator in _jit.KIND:
         kind = _jit.KIND[integrator]
         t0 = time.perf_counter()
-        times, energies, ang, traj, pos, vel = _jit.run_fixed(
+        times, energies, ang, traj, vtraj, pos, vel = _jit.run_fixed(
             kind, np.ascontiguousarray(system.pos, dtype=float),
             np.ascontiguousarray(system.vel, dtype=float), np.asarray(m, dtype=float),
             float(G), float(eps) ** 2, dt, n_steps, record_every)
         wall = time.perf_counter() - t0
         steps_done = n_steps if np.all(np.isfinite(pos)) else int(round(times[-1] / dt))
         return Result(integrator, dt, times, energies, ang, traj, pos, vel,
-                      steps_done * _jit.EVALS_PER_STEP[kind], wall, extra={"jit": True})
+                      steps_done * _jit.EVALS_PER_STEP[kind], wall, extra={"jit": True},
+                      vel_trajectory=vtraj)
 
     stepper = make_stepper(integrator)
     state = stepper.init(system)
@@ -95,15 +100,16 @@ def run(system: System, integrator: str, dt: float, t_end: float,
     if _jit.active() and integrator == "wh":
         Q, V, _ = state
         t0 = time.perf_counter()
-        times, energies, ang, traj, pos, vel, evals = _jit.run_wh(
+        times, energies, ang, traj, vtraj, pos, vel, evals = _jit.run_wh(
             np.ascontiguousarray(Q, dtype=float), np.ascontiguousarray(V, dtype=float),
             np.asarray(m, dtype=float), float(G), dt, n_steps, record_every,
-            np.asarray(stepper.x_cm, dtype=float), np.asarray(stepper.v_cm, dtype=float))
+            np.asarray(stepper.x_cm, dtype=float), np.asarray(stepper.v_cm, dtype=float),
+            float(system.c_light))
         wall = time.perf_counter() - t0
         return Result(integrator, dt, times, energies, ang, traj, pos, vel, int(evals), wall,
-                      extra={"jit": True})
+                      extra={"jit": True}, vel_trajectory=vtraj)
 
-    times, energies, ang, traj = [], [], [], []
+    times, energies, ang, traj, vtraj = [], [], [], [], []
 
     def record(t):
         pos, vel = stepper.cartesian(state)
@@ -111,6 +117,7 @@ def run(system: System, integrator: str, dt: float, t_end: float,
         energies.append(total_energy(pos, vel, m, G, eps))
         ang.append(angular_momentum(pos, vel, m))
         traj.append(pos.copy())
+        vtraj.append(vel.copy())
 
     record(0.0)
     t0 = time.perf_counter()
@@ -124,4 +131,5 @@ def run(system: System, integrator: str, dt: float, t_end: float,
 
     pos, vel = stepper.cartesian(state)
     return Result(integrator, dt, np.array(times), np.array(energies), np.array(ang),
-                  np.array(traj), pos, vel, stepper.force_evals, wall)
+                  np.array(traj), pos, vel, stepper.force_evals, wall,
+                  vel_trajectory=np.array(vtraj))

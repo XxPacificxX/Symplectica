@@ -325,8 +325,106 @@ def e10_chaos_map(quick):
     return out
 
 
+# ====================================================================== E11
+# Clemence (1947), Rev. Mod. Phys. 19, 361: planetary contributions to the
+# advance of Mercury's perihelion, arcsec per century.
+CLEMENCE_1947 = {"Venus": 277.856, "Earth": 90.038, "Mars": 2.536, "Jupiter": 153.584,
+                 "Saturn": 7.302}
+
+
+def laplace_lagrange_rate(planet: str) -> float:
+    """First-order secular (Laplace-Lagrange) advance of Mercury's perihelion due to
+    ``planet`` for this model's elements and masses, arcsec per century."""
+    from nbody.orbits import ARCSEC_PER_RAD
+    P = {p[0]: p for p in sc.PLANETS}
+    a1, m1 = P["Mercury"][1], P["Mercury"][3]
+    a2, m2 = P[planet][1], P[planet][3]
+    alpha = min(a1, a2) / max(a1, a2)
+    psi = np.linspace(0, 2 * np.pi, 200_001)[:-1]
+    b = 2 * np.mean(np.cos(psi) / (1 - 2 * alpha * np.cos(psi) + alpha ** 2) ** 1.5)
+    n1 = np.sqrt(sc.G_AU_YR_MSUN * (1 + m1) / a1 ** 3)
+    alpha_bar = alpha if a2 > a1 else 1.0
+    return float(n1 / 4 * m2 / (1 + m1) * alpha * alpha_bar * b * ARCSEC_PER_RAD * 100)
+
+
+def e11_mercury_gr(quick):
+    """Mercury's perihelion advance: planetary perturbations plus general relativity."""
+    from nbody.orbits import (
+        ARCSEC_PER_RAD,
+        gr_precession_per_orbit,
+        heliocentric,
+        orbital_elements,
+        precession_rate,
+    )
+    print("E11: Mercury's perihelion advance (Newton + general relativity)")
+    years = 200 if quick else 1000
+    dt = 0.001
+    G = sc.G_AU_YR_MSUN
+    to_cy = ARCSEC_PER_RAD * 100  # rad/yr -> arcsec/century
+
+    def measure(planets, gr):
+        s = sc.solar_system(planets, gr=gr)
+        mu = G * (s.masses[0] + s.masses[1])
+        r = run(s, "wh", dt, years, n_records=20_000)
+        a, e, varpi = orbital_elements(*heliocentric(r, 1), mu)
+        rate, se = precession_rate(r.times, varpi)
+        return {"rate": rate * to_cy, "stderr": se * to_cy, "a0": float(a[0]),
+                "e0": float(e[0]), "mu": mu, "wall_s": r.wall_time,
+                "drift_arcsec": (np.unwrap(varpi) - varpi[0]) * ARCSEC_PER_RAD,
+                "t": r.times}
+
+    newton2 = measure(["Mercury"], False)
+    gr2 = measure(["Mercury"], True)
+    period = 2 * np.pi * np.sqrt(gr2["a0"] ** 3 / gr2["mu"])
+    gr_theory = gr_precession_per_orbit(gr2["a0"], gr2["e0"], gr2["mu"],
+                                        sc.C_LIGHT_AU_YR) / period * to_cy
+    per_planet = {}
+    for p in CLEMENCE_1947:
+        m = measure(["Mercury", p], False)
+        per_planet[p] = {"nbody": m["rate"], "laplace_lagrange": laplace_lagrange_rate(p),
+                         "clemence_1947": CLEMENCE_1947[p]}
+    full_newton = measure(None, False)
+    full_gr = measure(None, True)
+
+    out = {"years": years, "dt": dt,
+           "two_body_newton": newton2["rate"], "two_body_gr": gr2["rate"],
+           "two_body_gr_stderr": gr2["stderr"], "gr_theory": float(gr_theory),
+           "per_planet": per_planet,
+           "all_planets_newton": full_newton["rate"],
+           "all_planets_gr": full_gr["rate"],
+           "gr_increment_in_full_system": full_gr["rate"] - full_newton["rate"],
+           "clemence_total": sum(CLEMENCE_1947.values()),
+           "laplace_lagrange_total": sum(v["laplace_lagrange"] for v in per_planet.values())}
+
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.6), gridspec_kw={"width_ratios": [1, 1.2]})
+    for m, lab, col in [(newton2, "Sun + Mercury, Newton", "#9e9e9e"),
+                        (gr2, "Sun + Mercury, Newton + GR", "#e53935"),
+                        (full_newton, "all planets, Newton", "#1e88e5"),
+                        (full_gr, "all planets, Newton + GR", "#43a047")]:
+        a1.plot(m["t"], m["drift_arcsec"], color=col, lw=1, label=f"{lab}: {m['rate']:.1f}″/cy")
+    a1.set(xlabel="years", ylabel="perihelion advance [arcsec]",
+           title="Rotation of Mercury's perihelion")
+    a1.legend(fontsize=8)
+    names = list(CLEMENCE_1947) + ["GR"]
+    x = np.arange(len(names))
+    w = 0.27
+    a2.bar(x - w, [per_planet[p]["nbody"] for p in CLEMENCE_1947] + [gr2["rate"]], w,
+           color="#1e88e5", label="this N-body model")
+    a2.bar(x, [per_planet[p]["laplace_lagrange"] for p in CLEMENCE_1947] + [gr_theory], w,
+           color="#90caf9", label="theory, same model (Laplace–Lagrange / Einstein)")
+    a2.bar(x + w, [CLEMENCE_1947[p] for p in CLEMENCE_1947] + [43.0], w, color="#fb8c00",
+           label="Clemence 1947 (real solar system)")
+    a2.set_xticks(x, names)
+    a2.set_yscale("log")
+    a2.set_ylim(1, 5000)  # headroom for the legend
+    a2.set(ylabel="arcsec per century", title="Contributions to Mercury's perihelion advance")
+    a2.legend(fontsize=8)
+    save(fig, "e11_mercury_gr.png")
+    return out
+
+
 EXPERIMENTS = {"e6": e6_wisdom_holman, "e7": e7_adaptive_kepler, "e8": e8_pythagorean,
-               "e9": e9_barnes_hut, "e10": e10_chaos_map}
+               "e9": e9_barnes_hut, "e10": e10_chaos_map, "e11": e11_mercury_gr}
 
 
 def main():

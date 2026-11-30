@@ -186,10 +186,12 @@ if HAVE_NUMBA:
         energies = np.empty(cap)
         ang = np.empty((cap, 3))
         traj = np.empty((cap, n, 3))
+        vtraj = np.empty((cap, n, 3))
         times[0] = 0.0
         energies[0] = energy(x, v, m, G, eps2)
         ang[0] = angmom(x, v, m)
         traj[0] = x
+        vtraj[0] = v
         k = 1
         for s in range(1, n_steps + 1):
             x, v = step(kind, x, v, m, G, eps2, dt)
@@ -198,10 +200,11 @@ if HAVE_NUMBA:
                 energies[k] = energy(x, v, m, G, eps2)
                 ang[k] = angmom(x, v, m)
                 traj[k] = x
+                vtraj[k] = v
                 k += 1
                 if not _all_finite(x):
                     break
-        return times[:k], energies[:k], ang[:k], traj[:k], x, v
+        return times[:k], energies[:k], ang[:k], traj[:k], vtraj[:k], x, v
 
     # --------------------------------------------------- adaptive stepping
     @njit(cache=True)
@@ -371,26 +374,47 @@ if HAVE_NUMBA:
         return pos, vel
 
     @njit(cache=True)
-    def run_wh(Q, V, m, G, dt, n_steps, record_every, x_cm0, v_cm):
-        """Whole Wisdom-Holman integration (democratic heliocentric), see wisdom_holman.py."""
+    def _gr_acc(Q, V, mu, c):
+        """1PN central-mass term, see wisdom_holman.gr_acceleration."""
+        out = np.empty_like(Q)
+        for k in range(Q.shape[0]):
+            hx = Q[k, 1] * V[k, 2] - Q[k, 2] * V[k, 1]
+            hy = Q[k, 2] * V[k, 0] - Q[k, 0] * V[k, 2]
+            hz = Q[k, 0] * V[k, 1] - Q[k, 1] * V[k, 0]
+            r2 = Q[k, 0] ** 2 + Q[k, 1] ** 2 + Q[k, 2] ** 2
+            f = -3.0 * mu * (hx * hx + hy * hy + hz * hz) / (c * c * r2 * r2 * np.sqrt(r2))
+            for d in range(3):
+                out[k, d] = f * Q[k, d]
+        return out
+
+    @njit(cache=True)
+    def run_wh(Q, V, m, G, dt, n_steps, record_every, x_cm0, v_cm, c_light):
+        """Whole Wisdom-Holman integration (democratic heliocentric), see wisdom_holman.py.
+        ``c_light`` > 0 adds the 1PN general-relativity kick."""
         K = Q.shape[0]
         m0 = m[0]
         mp = m[1:].copy()
+        gr = c_light > 0
         cap = n_steps // record_every + 2
         times = np.empty(cap)
         energies = np.empty(cap)
         ang = np.empty((cap, 3))
         traj = np.empty((cap, K + 1, 3))
+        vtraj = np.empty((cap, K + 1, 3))
         pos, vel = _wh_cartesian(Q, V, m, x_cm0, v_cm, 0.0)
         times[0] = 0.0
         energies[0] = energy(pos, vel, m, G, 0.0)
         ang[0] = angmom(pos, vel, m)
         traj[0] = pos
+        vtraj[0] = vel
         k = 1
         a = acc_serial(Q, mp, G, 0.0)
         evals = 1
         for s in range(1, n_steps + 1):
-            V = V + 0.5 * dt * a
+            if gr:
+                V = V + 0.5 * dt * (a + _gr_acc(Q, V, G * m0, c_light))
+            else:
+                V = V + 0.5 * dt * a
             P = np.zeros(3)
             for j in range(K):
                 P += mp[j] * V[j]
@@ -402,18 +426,22 @@ if HAVE_NUMBA:
             Q = Q + 0.5 * dt * P / m0
             a = acc_serial(Q, mp, G, 0.0)
             evals += 1
-            V = V + 0.5 * dt * a
+            if gr:
+                V = V + 0.5 * dt * (a + _gr_acc(Q, V, G * m0, c_light))
+            else:
+                V = V + 0.5 * dt * a
             if s % record_every == 0 or s == n_steps:
                 pos, vel = _wh_cartesian(Q, V, m, x_cm0, v_cm, s * dt)
                 times[k] = s * dt
                 energies[k] = energy(pos, vel, m, G, 0.0)
                 ang[k] = angmom(pos, vel, m)
                 traj[k] = pos
+                vtraj[k] = vel
                 k += 1
                 if not _all_finite(pos):
                     break
         pos, vel = _wh_cartesian(Q, V, m, x_cm0, v_cm, n_steps * dt)
-        return times[:k], energies[:k], ang[:k], traj[:k], pos, vel, evals
+        return times[:k], energies[:k], ang[:k], traj[:k], vtraj[:k], pos, vel, evals
 
     # --------------------------------------------------------- Barnes-Hut
     @njit(cache=True)
@@ -681,7 +709,8 @@ def warmup() -> None:
         run_fixed(kind, x, v, m, 1.0, 0.0, 1e-3, 2, 1)
     run_adaptive(4, x, v, m, 1.0, 0.0, 0.01, 1e-3, True, 8, 1e-10, 1, 10)
     kepler_drift(x[1:], v[1:], 1.0, 1e-3, 1e-15, 60)
-    run_wh(x[1:].copy(), v[1:].copy(), m, 1.0, 1e-3, 2, 1, np.zeros(3), np.zeros(3))
+    for c_light in (0.0, 1e4):
+        run_wh(x[1:].copy(), v[1:].copy(), m, 1.0, 1e-3, 2, 1, np.zeros(3), np.zeros(3), c_light)
     from .tree import accelerations_bh
     accelerations_bh(np.random.default_rng(0).normal(size=(40, 3)), np.ones(40), theta=0.5)
     X = x[None].copy()

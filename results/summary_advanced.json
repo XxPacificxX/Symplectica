@@ -283,5 +283,47 @@
     "regular_threshold": 0.05528425800275181,
     "mode": "full",
     "jit": true
+  },
+  "e11": {
+    "years": 1000,
+    "dt": 0.001,
+    "two_body_newton": -1.297567272940026e-08,
+    "two_body_gr": 43.00982606426083,
+    "two_body_gr_stderr": 0.00015032395072058904,
+    "gr_theory": 43.00982721918352,
+    "per_planet": {
+      "Venus": {
+        "nbody": 299.23470192449327,
+        "laplace_lagrange": 286.66917864558593,
+        "clemence_1947": 277.856
+      },
+      "Earth": {
+        "nbody": 94.35716836390465,
+        "laplace_lagrange": 95.35504249104034,
+        "clemence_1947": 90.038
+      },
+      "Mars": {
+        "nbody": 2.1805507223367404,
+        "laplace_lagrange": 2.417856114813033,
+        "clemence_1947": 2.536
+      },
+      "Jupiter": {
+        "nbody": 161.217008155797,
+        "laplace_lagrange": 160.25467624515088,
+        "clemence_1947": 153.584
+      },
+      "Saturn": {
+        "nbody": 7.50906297275051,
+        "laplace_lagrange": 7.733953663961349,
+        "clemence_1947": 7.302
+      }
+    },
+    "all_planets_newton": 565.1689760850725,
+    "all_planets_gr": 608.1780904068451,
+    "gr_increment_in_full_system": 43.009114321772586,
+    "clemence_total": 531.316,
+    "laplace_lagrange_total": 552.4307071605515,
+    "mode": "full",
+    "jit": true
   }
 }
