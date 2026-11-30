@@ -2,6 +2,20 @@
 
 All notable changes to Symplectica. Versions follow [semantic versioning](https://semver.org).
 
+## [0.4.1] - 2026-11-30
+
+### Fixed
+- `pip install` failed in CI from 0.3.0 onward. The `[project.optional-dependencies]` header
+  had been placed above `keywords` and `classifiers`, so TOML assigned those to that table
+  and pip rejected `"celestial mechanics"` as a requirement. They are back under `[project]`.
+
+### Added
+- `tests/test_packaging.py`: checks the `pyproject.toml` layout and that the package version
+  matches.
+
+### Changed
+- CI uses `actions/checkout@v5` and `actions/setup-python@v6` (Node 24).
+
 ## [0.4.0] - 2026-11-30
 
 ### Added
