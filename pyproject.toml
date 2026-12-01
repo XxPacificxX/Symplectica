@@ -21,12 +21,11 @@ classifiers = [
 # Keep this table after every plain [project] key: a TOML table header claims
 # all following lines until the next header.
 [project.optional-dependencies]
-fast = ["numba>=0.60"]  # compiled kernels, 5-142x faster; NumPy fallback without it
+fast = ["numba>=0.60"]
 dev = ["ruff>=0.6", "pytest>=8", "hypothesis>=6.112", "mypy>=1.11", "coverage>=7.6"]
 validation = ["scipy>=1.10"]
 ias15 = ["rebound>=4.4,<6"]
 paper = ["reportlab>=4"]
-
 
 [tool.setuptools]
 packages = ["nbody"]

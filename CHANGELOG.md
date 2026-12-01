@@ -2,6 +2,15 @@
 
 All notable changes to Symplectica. Versions follow [semantic versioning](https://semver.org).
 
+## [0.5.0]
+
+- Added independent DOP853 validation with analytical and optional IAS15 comparisons,
+  convergence and reversibility checks, and JSON/CSV exports.
+- Added reproducible close-encounter and false-radius-crossing controls.
+- Bounded NumPy potential-energy scratch memory using pairs of 256-body tiles.
+- Improved adaptive termination reporting and rejected unsupported force-model combinations.
+- Added cross-platform CI jobs, an advisory audit, and contributor and security guidance.
+
 ## [0.4.1] - 2026-11-30
 
 ### Fixed

@@ -1,0 +1,366 @@
+{
+  "schema_version": 1,
+  "metadata": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "symplectica": "0.5.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "rebound": "5.2.3",
+    "numba_active": true,
+    "cases": {
+      "eccentric_binary": {
+        "method": "yoshida4",
+        "t_end": 2.2165893887265247,
+        "steps": 320,
+        "limits": {
+          "position": 1e-06,
+          "velocity": 1e-06,
+          "relative_energy": 1e-06,
+          "angular_momentum": 1e-10,
+          "center_of_mass": 1e-10
+        },
+        "radius": null,
+        "G": 1.0,
+        "softening": 0.0,
+        "masses": [
+          1.0,
+          0.1
+        ],
+        "position": [
+          [
+            -0.054545454545454536,
+            0.0,
+            0.0
+          ],
+          [
+            0.5454545454545454,
+            0.0,
+            0.0
+          ]
+        ],
+        "velocity": [
+          [
+            0.0,
+            -0.14564381625088385,
+            0.0
+          ],
+          [
+            0.0,
+            1.4564381625088383,
+            0.0
+          ]
+        ]
+      },
+      "pythagorean_coarse": {
+        "method": "yoshida6",
+        "t_end": 2.0,
+        "steps": 8000,
+        "limits": {
+          "position": 0.001,
+          "velocity": 0.02,
+          "relative_energy": 0.001,
+          "angular_momentum": 1e-09,
+          "center_of_mass": 1e-09
+        },
+        "radius": null,
+        "G": 1.0,
+        "softening": 0.0,
+        "masses": [
+          3.0,
+          4.0,
+          5.0
+        ],
+        "position": [
+          [
+            1.0,
+            3.0,
+            0.0
+          ],
+          [
+            -2.0,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            -1.0,
+            0.0
+          ]
+        ],
+        "velocity": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "pythagorean_refined": {
+        "method": "yoshida6",
+        "t_end": 2.0,
+        "steps": 64000,
+        "limits": {
+          "position": 0.001,
+          "velocity": 0.02,
+          "relative_energy": 0.001,
+          "angular_momentum": 1e-09,
+          "center_of_mass": 1e-09
+        },
+        "radius": null,
+        "G": 1.0,
+        "softening": 0.0,
+        "masses": [
+          3.0,
+          4.0,
+          5.0
+        ],
+        "position": [
+          [
+            1.0,
+            3.0,
+            0.0
+          ],
+          [
+            -2.0,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            -1.0,
+            0.0
+          ]
+        ],
+        "velocity": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "euler_false_crossing": {
+        "method": "euler",
+        "t_end": 4.193547492185317,
+        "steps": 20,
+        "limits": {
+          "position": 0.1,
+          "velocity": 0.1,
+          "relative_energy": 0.1,
+          "angular_momentum": 0.1,
+          "center_of_mass": 1e-10
+        },
+        "radius": 1.05,
+        "G": 1.0,
+        "softening": 0.0,
+        "masses": [
+          1.0,
+          0.1
+        ],
+        "position": [
+          [
+            -0.09090909090909091,
+            0.0,
+            0.0
+          ],
+          [
+            0.9090909090909091,
+            0.0,
+            0.0
+          ]
+        ],
+        "velocity": [
+          [
+            0.0,
+            -0.09534625892455924,
+            0.0
+          ],
+          [
+            0.0,
+            0.9534625892455924,
+            0.0
+          ]
+        ]
+      }
+    },
+    "analytical_reference_max_difference": [
+      9.327875388327481e-12,
+      2.191082960167586e-11
+    ],
+    "analytical_reference_rtol": 1e-12,
+    "analytical_reference_atol": 1e-14,
+    "analytical_reference_samples": 401,
+    "convergence": {
+      "leapfrog": {
+        "dt": [
+          0.05541473471816312,
+          0.02770736735908156,
+          0.01385368367954078,
+          0.00692684183977039
+        ],
+        "position_error": [
+          0.011940914811594934,
+          0.0029856740254372437,
+          0.0007464490072963303,
+          0.00018661419956865293
+        ],
+        "local_orders": [
+          1.9997848015121578,
+          1.9999410482843458,
+          1.9999849421099587
+        ]
+      },
+      "rk4": {
+        "dt": [
+          0.05541473471816312,
+          0.02770736735908156,
+          0.01385368367954078,
+          0.00692684183977039
+        ],
+        "position_error": [
+          1.941054983457264e-05,
+          1.1079482226456179e-06,
+          6.591912446563172e-08,
+          4.0155391244008e-09
+        ],
+        "local_orders": [
+          4.130878618137389,
+          4.071049570929319,
+          4.037031479429055
+        ]
+      },
+      "yoshida4": {
+        "dt": [
+          0.05541473471816312,
+          0.02770736735908156,
+          0.01385368367954078,
+          0.00692684183977039
+        ],
+        "position_error": [
+          0.00017792252147495147,
+          1.1359288005878345e-05,
+          7.137611852416193e-07,
+          4.466980634970129e-08
+        ],
+        "local_orders": [
+          3.9693048234118247,
+          3.9922871511900135,
+          3.998069543436094
+        ]
+      }
+    },
+    "roundtrip_position_velocity_error": {
+      "leapfrog": [
+        3.102440301380354e-16,
+        8.03251899941461e-16
+      ],
+      "yoshida4": [
+        1.2180489078539683e-15,
+        2.9764862400447484e-15
+      ],
+      "yoshida6": [
+        1.4895204919483639e-15,
+        3.588052320479668e-15
+      ],
+      "wh": [
+        2.898551637437846e-15,
+        3.512835170154207e-15
+      ]
+    }
+  },
+  "results": [
+    {
+      "case": "eccentric_binary",
+      "status": "passed",
+      "reason": "all acceptance limits met",
+      "metrics": {
+        "position": 4.46003624913919e-08,
+        "velocity": 3.119320779383474e-08,
+        "relative_energy": 1.4450582887156028e-09,
+        "angular_momentum": 1.1102230246251565e-16,
+        "center_of_mass": 4.2150567892938584e-16
+      },
+      "reference_rtol": 1e-10,
+      "reference_position_change": 2.3143598813456083e-09,
+      "reference_velocity_change": 5.016187265890193e-09,
+      "disruption": null,
+      "ias15_position_difference": 2.434778427252441e-10,
+      "ias15_velocity_difference": 5.482731293809244e-10
+    },
+    {
+      "case": "pythagorean_coarse",
+      "status": "failed",
+      "reason": "exceeded limits: position, velocity, relative_energy",
+      "metrics": {
+        "position": 0.009497827403843149,
+        "velocity": 0.39021985730630865,
+        "relative_energy": 0.2947566289433512,
+        "angular_momentum": 1.3677947663381929e-13,
+        "center_of_mass": 1.7292414142777745e-14
+      },
+      "reference_rtol": 1e-10,
+      "reference_position_change": 5.50501538265565e-09,
+      "reference_velocity_change": 3.165656417038279e-06,
+      "disruption": null,
+      "ias15_position_difference": 4.463812317576332e-10,
+      "ias15_velocity_difference": 4.134531562048092e-07
+    },
+    {
+      "case": "pythagorean_refined",
+      "status": "passed",
+      "reason": "all acceptance limits met",
+      "metrics": {
+        "position": 3.1228685641130017e-07,
+        "velocity": 1.2109318471387373e-05,
+        "relative_energy": 9.758150336664164e-06,
+        "angular_momentum": 5.400124791776761e-13,
+        "center_of_mass": 4.3681773931997835e-14
+      },
+      "reference_rtol": 1e-10,
+      "reference_position_change": 5.50501538265565e-09,
+      "reference_velocity_change": 3.5150629034297555e-06,
+      "disruption": null,
+      "ias15_position_difference": 4.4632898906147203e-10,
+      "ias15_velocity_difference": 4.389650317805203e-07
+    },
+    {
+      "case": "euler_false_crossing",
+      "status": "failed",
+      "reason": "exceeded limits: position, velocity, relative_energy",
+      "metrics": {
+        "position": 2.2902173548176297,
+        "velocity": 1.4356091945012985,
+        "relative_energy": 0.23336482925903165,
+        "angular_momentum": 0.04834372560286511,
+        "center_of_mass": 6.938893903907228e-17
+      },
+      "reference_rtol": 1e-10,
+      "reference_position_change": 2.1696798358130545e-09,
+      "reference_velocity_change": 1.7402058493065597e-09,
+      "disruption": "false_sampled_crossing",
+      "ias15_position_difference": 2.0541157460906778e-10,
+      "ias15_velocity_difference": 1.9662153479914023e-10
+    }
+  ]
+}
