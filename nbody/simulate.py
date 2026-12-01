@@ -71,9 +71,13 @@ def run(system: System, integrator: str, dt: float, t_end: float,
     """Integrate ``system`` from t=0 to ``t_end`` with a fixed step.
 
     ``integrator`` is any key of ``INTEGRATORS`` or ``"wh"`` (Wisdom-Holman).
-    The step count is rounded so the run ends exactly at ``t_end``.
+    The step count is rounded to reach ``t_end`` to floating-point precision.
     Relativistic systems (``system.c_light > 0``) require ``"wh"``.
     """
+    if not np.isfinite(dt) or dt == 0 or not np.isfinite(t_end) or n_records < 1:
+        raise ValueError("expected a finite nonzero dt, finite t_end and positive n_records")
+    if integrator == "wh" and system.softening != 0:
+        raise ValueError("Wisdom–Holman requires unsoftened Newtonian gravity")
     n_steps = max(1, int(round(t_end / dt)))
     dt = t_end / n_steps
     record_every = max(1, n_steps // n_records)
@@ -89,7 +93,7 @@ def run(system: System, integrator: str, dt: float, t_end: float,
             np.ascontiguousarray(system.vel, dtype=float), np.asarray(m, dtype=float),
             float(G), float(eps) ** 2, dt, n_steps, record_every)
         wall = time.perf_counter() - t0
-        steps_done = n_steps if np.all(np.isfinite(pos)) else int(round(times[-1] / dt))
+        steps_done = n_steps if times[-1] == n_steps * dt else int(round(times[-1] / dt))
         return Result(integrator, dt, times, energies, ang, traj, pos, vel,
                       steps_done * _jit.EVALS_PER_STEP[kind], wall, extra={"jit": True},
                       vel_trajectory=vtraj)
@@ -125,7 +129,7 @@ def run(system: System, integrator: str, dt: float, t_end: float,
         state = stepper.step(state, dt)
         if n % record_every == 0 or n == n_steps:
             record(n * dt)
-            if not np.all(np.isfinite(traj[-1])):
+            if not (np.isfinite(traj[-1]).all() and np.isfinite(vtraj[-1]).all()):
                 break
     wall = time.perf_counter() - t0
 

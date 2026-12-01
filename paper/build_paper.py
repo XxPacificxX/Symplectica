@@ -7,6 +7,7 @@ are the PNGs in results/ produced by the experiment scripts.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -14,6 +15,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from reportlab import rl_config
 from reportlab.lib import colors  # noqa: E402
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY  # noqa: E402
 from reportlab.lib.pagesizes import letter  # noqa: E402
@@ -37,7 +39,7 @@ BUILD = ROOT / "paper" / "build"
 OUT = ROOT / "paper" / "symplectica.pdf"
 
 AUTHOR = "Michael Koppelmann"
-DATE = "November 2026"
+DATE = "December 2026"
 REPO = "github.com/XxPacificxX/Symplectica"
 
 # ------------------------------------------------------------------ fonts
@@ -181,8 +183,8 @@ def story():
         "secular perturbation theory for the same model. Our main methodological result "
         "concerns stability maps: "
         "a fixed-step map of the figure-eight neighbourhood appears converged under step "
-        "halving, yet 48% of the escapes it reports are numerical artefacts, revealed by "
-        "checking energy at the moment of escape. Finally, Numba-compiled kernels that are "
+        "halving, yet reliable adaptive reruns stayed inside the radius threshold for 48% "
+        "of the reported crossings. Finally, Numba-compiled kernels that are "
         "verified against the NumPy reference make the same computations 5–142 times faster, "
         "and a compiled Barnes–Hut tree reaches 131,072 bodies with a measured cost scaling "
         "of N<super>1.30</super>.")
@@ -380,15 +382,14 @@ def story():
         "integrate a 61 × 61 grid over ±0.3 and a second grid over ±0.03, each for 30 periods "
         "(Figure 5)."))
     s.append(P(
-        "<b>Fixed steps fake escapes.</b> A fixed-step map (h = T/300) reports that 89% of the "
+        "<b>Fixed-step radius crossings.</b> A fixed-step map (h = T/300) reports that 89% of the "
         "wide grid disrupts, and its classification agrees to 99.3% when h is halved, so by "
         "the usual convergence check it looks trustworthy. However, the median relative energy "
         "error at the moment of the reported escapes is about 30. Re-integrating sampled "
-        "orbits adaptively showed that every sampled escape in the ±0.03 region was spurious. "
-        "With per-system adaptive steps, the disrupted fraction falls to 41%: 48% of the "
-        "fixed-step escapes were numerical artefacts. The fixed-step map does recover the "
-        "regular island, because regular orbits avoid close encounters. What it misclassifies "
-        "are precisely the chaotic orbits that pass near collisions."))
+        "orbits in the ±0.03 region adaptively kept them within the radius threshold. "
+        "The adaptive disruption fraction was 41%. Reliable adaptive reruns stayed inside "
+        "the radius for 48% of all fixed-step crossings. The fixed-step map recovered the "
+        "regular island. Close encounters contributed to classification disagreement."))
     s.append(TABLE([["Classification (±0.3, 3,721 orbits)", "Fixed step T/300", "Adaptive"],
                     ["disrupted within 30 periods", "89%", "41%"],
                     ["chaotic, bound", "not resolved", "43%"],
@@ -521,13 +522,51 @@ def story():
         "perihelion, and identify a concrete failure mode of fixed-step stability maps, "
         "together with a simple diagnostic that catches it."))
 
+    validation_log = RES / "validation_orbits.json"
+    if validation_log.exists():
+        data = json.loads(validation_log.read_text(encoding="utf-8"))
+        results = {row["case"]: row for row in data["results"]}
+        coarse = results["pythagorean_coarse"]["metrics"]
+        refined = results["pythagorean_refined"]["metrics"]
+        dx, dv = data["metadata"]["analytical_reference_max_difference"]
+        ias15_note = (
+            "REBOUND IAS15 provided a second numerical comparison. "
+            if data["metadata"]["rebound"] else ""
+        )
+        s.append(P("7. Independent Newtonian validation", "h1"))
+        s.append(P(
+            "A standalone pair force was integrated by SciPy DOP853, with tighter "
+            "tolerances until changes in positions and velocities fell below one "
+            "tenth of the declared limits. "
+            f"{ias15_note}A barycentric eccentric Kepler solution computed from the "
+            f"eccentric anomaly differed from DOP853 by at most {dx:.2g} in position "
+            f"and {dv:.2g} in velocity over 0.37 periods, in the stated simulation units. "
+            "Each method's observed order in Figure 8 uses the analytic solution."))
+        s.append(P(
+            "In the Pythagorean problem through t = 2, the maximum Yoshida-6 velocity "
+            f"error decreased from {coarse['velocity']:.2g} with 8,000 steps to "
+            f"{refined['velocity']:.2g} with 64,000 steps. Only the refined run met "
+            "the preset position, velocity and conservation limits. A coarse Euler "
+            "integration of a circular binary crossed a barycentric radius of 1.05 "
+            "at the recorded samples, while the references stayed inside. This "
+            "controlled example quantifies a spurious crossing. The original E10 "
+            "fractions compare classifiers and remain specific to that experiment. "
+            "Finite-window radius crossings can miss between-sample events and "
+            "require additional orbital evidence to establish escape."))
+        s.append(FIG(
+            "validation_orbits.png",
+            "Maximum barycentric position errors at all sampled times.",
+            width=4.8,
+        ))
     s.append(P("Code and data availability", "h1"))
     s.append(P(
         f"All code, experiment scripts, figures and raw result summaries are in the repository "
         f"{REPO} under the MIT license. Running <font face='Mono'>python "
         "experiments/run_experiments.py</font>, <font face='Mono'>advanced_experiments.py</font> "
         "and <font face='Mono'>benchmark_jit.py</font> regenerates every number and figure in "
-        "this paper."))
+        "the original study. Run <font face='Mono'>python experiments/validate_orbits.py "
+        "--ias15</font> to regenerate the independent validation section. "
+        "See reports/UPGRADE_REPORT.md for dependency versions and run details."))
     s.append(P("Acknowledgements", "h1"))
     s.append(P(
         "The software and this manuscript were developed with the assistance of Claude "
@@ -582,6 +621,13 @@ def story():
         "Murray, C. D., &amp; Dermott, S. F. (1999). <i>Solar System Dynamics</i>. Cambridge "
         "University Press.",
     ]
+    refs.extend([
+        "SciPy developers. DOP853 solver documentation. "
+        "docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.DOP853.html.",
+        "Rein, H., &amp; Spiegel, D. S. (2015). IAS15: a fast, adaptive, high-order "
+        "integrator for gravitational dynamics, accurate to machine precision over "
+        "a billion orbits. <i>MNRAS</i>, 446, 1424–1437.",
+    ])
     for i, r in enumerate(refs, 1):
         s.append(P(f"[{i}] {r}", "ref"))
     return s
@@ -600,6 +646,7 @@ def on_page(canvas, doc):
 
 def main():
     os.chdir(ROOT)
+    rl_config.useA85 = 0
     doc = SimpleDocTemplate(str(OUT), pagesize=letter, leftMargin=0.95 * inch,
                             rightMargin=0.95 * inch, topMargin=0.85 * inch,
                             bottomMargin=0.85 * inch, title="Structure, Order, and Close "

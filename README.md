@@ -36,13 +36,52 @@ It implements the main tools of the field from scratch in NumPy, with optional
   systems integrated in a single batch, each with its own adaptive time step.
 
 📄 **Paper:** [Structure, Order, and Close Encounters: An Empirical Study of Integrators for
-Gravitational N-Body Simulation](paper/symplectica.pdf) (11 pages, rebuilt by
+Gravitational N-Body Simulation](paper/symplectica.pdf) (rebuilt by
 `python paper/build_paper.py`)
 
 The central question:
 
 > *For long-term orbital simulation, what matters more: an integrator's order, its geometric
 > structure (symplecticity, time symmetry), or how it handles close encounters?*
+
+## Independent Newtonian validation
+
+Install the optional validation extra and run the independent DOP853 comparison.
+Install the IAS15 extra to include REBOUND in the same run.
+
+```console
+python -m pip install -e ".[validation,ias15,fast]"
+python experiments/validate_orbits.py --ias15 --output validation/orbits
+python experiments/benchmark_energy.py --output validation/benchmark_energy.json
+```
+
+Omit `--ias15` for a SciPy-only reference. Use `nbody.validation.validate_fixed`
+with per-case acceptance limits to compare a fixed-step candidate on a shared
+grid. The validator checks phase-space errors, Newtonian energy and angular
+momentum drift, and center-of-mass motion against the expected inertial path. It
+tightens DOP853 tolerances and reports an inconclusive result if successive
+reference trajectories fail to agree within the error budget.
+
+The included eccentric binary uses an analytical Kepler ellipse as a separate
+physical check. In the Pythagorean close encounter through time 2, 8,000
+Yoshida-6 steps exceeded the fixed limits and 64,000 steps passed them.
+The Euler negative control gave a sampled barycentric radius crossing absent
+from the reference. A sampled crossing is a finite-window diagnostic of the
+chosen threshold. It can miss crossings between samples, and a physical
+escape claim requires additional orbital evidence. The reference comparison
+covers small Newtonian systems. The IAS15 adapter requires zero softening.
+
+`run_adaptive` records its termination in `Result.extra["status"]` and the
+number of accepted iteration-limit steps in `Result.extra["unconverged_steps"]`.
+Wisdom–Holman requires zero softening. Its optional precession term is a
+central-mass approximation, and the driver reports Newtonian energy.
+
+The tiled NumPy potential-energy diagnostic used 4.97 MB of peak traced
+allocations at 2,048 bodies versus 184 MB with the original array construction.
+See the [reproduction notes](reports/UPGRADE_REPORT.md) and the
+[validation](results/validation_orbits.json) and
+[benchmark](results/benchmark_energy.json) data for methods, environment,
+limitations, and measured timings.
 
 ## Results at a glance
 
@@ -57,7 +96,7 @@ The central question:
 | **E7** | Kepler e = 0.9, adaptive steps | Naive adaptive: energy error grows 8.6×. **Time-symmetric**: flat (0.00493 → 0.00493). |
 | **E8** | **Pythagorean three-body problem** | Fixed step fails at t ≈ 2 (2200% energy error). Adaptive Yoshida-6 reaches 6×10⁻⁷ and reproduces the known outcome. |
 | **E9** | **Barnes–Hut** tree, N up to 131,072 | Cost ∝ N^1.30 vs N^1.91 for direct summation. At N = 131,072: 63× fewer interactions, 10× faster. |
-| **E10** | **Stability map** around the figure-eight | **Fixed steps fake escapes.** 48% of the "disruptions" a fixed step reports are numerical artefacts. |
+| **E10** | **Stability map** around the figure-eight | The adaptive rerun stayed below the radius threshold in 48% of fixed-step crossings, excluding unreliable adaptive cases from the numerator. |
 | **E11** | **Mercury + general relativity** | Einstein term measured at **43.0098″/century** vs 43.0098″ from theory. Planetary terms agree with secular theory for the same model. |
 | **Perf** | NumPy vs. Numba kernels | Same results to round-off, **5–142× faster**. The full study runs in about 6 minutes. |
 
@@ -81,9 +120,10 @@ At the same step size (dt = T/200):
 | Yoshida-6 | 8.2×10⁻¹⁰ | bounded oscillation |
 
 RK4 starts out more accurate than leapfrog per step, but its error keeps accumulating.
-Leapfrog's error does not grow over time, so leapfrog wins on long enough runs. This is the
-practical consequence of *backward error analysis*: a symplectic method exactly conserves a
-nearby "shadow" Hamiltonian, so the true energy can only oscillate around its initial value.
+Leapfrog's error does not grow over time, so leapfrog wins on long enough runs. *Backward
+error analysis* explains near-conservation of a modified Hamiltonian
+under step-size and regularity assumptions. This accounts for bounded energy
+oscillations observed in these runs.
 
 ### E2: Convergence and cost
 ![E2](results/e2_convergence.png)
@@ -218,12 +258,12 @@ shadow copy) for 30 periods and classifies each one:
 - **disrupted:** a body leaves radius 3
 - **unreliable:** energy error above 10⁻³; flagged rather than trusted
 
-**The main finding is negative, and it matters.** The first version of this map used a fixed
+The first version of this map used a fixed
 step (T/300), as many quick studies do. It reported that 89% of the wide grid disrupts, and the
 result was stable when the step was halved (99.3% agreement). But the median energy error at
 the moment of "disruption" was about 30, i.e. 3000%. Re-integrating sample points with adaptive
-Yoshida-6 showed that **every** sampled disruption in the ±0.03 region was fake: the triple
-stays bound with |ΔE/E| < 10⁻⁵.
+Yoshida-6 stayed within the sampled threshold on those points in the ±0.03 region,
+with |ΔE/E| < 10⁻⁵.
 
 The production map therefore uses a **batched per-system adaptive integrator**. Every system
 has its own dt, the base and shadow copies share it, and finished or escaped systems drop out
@@ -236,7 +276,8 @@ of the batch.
 | regular, bound | 11% | 10% |
 | unreliable (flagged) | not detected | 6% |
 
-- **Spurious escapes:** 48% of fixed-step disruptions are numerical artefacts.
+- **Classifier disagreement:** 48% of fixed-step crossings had a reliable adaptive rerun
+  that stayed inside the radius through the sampled horizon.
 - **Close in:** in the ±0.03 neighbourhood, only 1 of 3,721 orbits disrupts within 30
   periods. 31% are regular, forming a band through the exact figure-eight, and 67% are chaotic
   but bound.

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "baseline": "f1fe1c7da5e1d2dd5d9e6f6ab32379796c125817",
+  "version": "0.5.0",
+  "python": "3.12.14",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "tests": {
+    "baseline_numba": {
+      "tests": 38,
+      "skipped": 0,
+      "errors": 0,
+      "failures": 0,
+      "passed": 38,
+      "seconds": 221.117
+    },
+    "baseline_numpy": {
+      "tests": 38,
+      "skipped": 9,
+      "errors": 0,
+      "failures": 0,
+      "passed": 29,
+      "seconds": 91.97
+    },
+    "updated_numba": {
+      "tests": 51,
+      "skipped": 0,
+      "errors": 0,
+      "failures": 0,
+      "passed": 51,
+      "seconds": 115.628
+    },
+    "updated_numpy": {
+      "tests": 51,
+      "skipped": 9,
+      "errors": 0,
+      "failures": 0,
+      "passed": 42,
+      "seconds": 86.587
+    }
+  },
+  "numpy_statement_coverage": {
+    "package": {
+      "covered_lines": 980,
+      "num_statements": 1686,
+      "percent_covered": 58.12574139976275,
+      "percent_covered_display": "58",
+      "missing_lines": 706,
+      "excluded_lines": 2,
+      "percent_statements_covered": 58.12574139976275,
+      "percent_statements_covered_display": "58"
+    },
+    "validation": {
+      "covered_lines": 220,
+      "num_statements": 260,
+      "percent_covered": 84.61538461538461,
+      "percent_covered_display": "85",
+      "missing_lines": 40,
+      "excluded_lines": 0,
+      "percent_statements_covered": 84.61538461538461,
+      "percent_statements_covered_display": "85"
+    }
+  }
+}

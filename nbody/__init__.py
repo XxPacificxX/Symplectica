@@ -7,4 +7,4 @@ from .simulate import Result, run
 
 __all__ = ["INTEGRATORS", "ORDER", "SYMPLECTIC", "accelerations", "angular_momentum",
            "linear_momentum", "total_energy", "System", "Result", "run"]
-__version__ = "0.4.1"
+__version__ = "0.5.0"

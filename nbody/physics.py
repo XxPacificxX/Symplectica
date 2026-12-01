@@ -30,8 +30,10 @@ def accelerations(pos: np.ndarray, masses: np.ndarray, G: float = 1.0,
         return _jit.acc_serial(pos, m, float(G), float(softening) ** 2)
     if n <= block:
         return _acc_rows(pos, pos, masses, G, softening, 0)
-    out = np.empty_like(pos)
-    for s in range(0, n, block):
+    first = _acc_rows(pos[:block], pos, masses, G, softening, 0)
+    out = np.empty(pos.shape, dtype=first.dtype)
+    out[:block] = first
+    for s in range(block, n, block):
         out[s:s + block] = _acc_rows(pos[s:s + block], pos, masses, G, softening, s)
     return out
 
@@ -52,10 +54,22 @@ def kinetic_energy(vel: np.ndarray, masses: np.ndarray) -> float:
 
 def potential_energy(pos: np.ndarray, masses: np.ndarray, G: float = 1.0,
                      softening: float = 0.0) -> float:
-    i, j = np.triu_indices(len(masses), k=1)
-    d = pos[i] - pos[j]
-    r = np.sqrt(np.einsum("ij,ij->i", d, d) + softening ** 2)
-    return float(-G * np.sum(masses[i] * masses[j] / r))
+    """Newtonian pair energy with bounded scratch memory and Plummer softening."""
+    tile = 256
+    eps2 = softening ** 2
+    total = 0.0
+    for start in range(0, len(masses), tile):
+        x, m = pos[start:start + tile], masses[start:start + tile]
+        i, j = np.triu_indices(len(m), k=1)
+        d = x[i] - x[j]
+        r = np.sqrt(np.einsum("ij,ij->i", d, d) + eps2)
+        total += np.sum(m[i] * m[j] / r)
+        for other in range(start + tile, len(masses), tile):
+            y, weights = pos[other:other + tile], masses[other:other + tile]
+            d = x[:, None, :] - y[None, :, :]
+            r = np.sqrt(np.einsum("ijk,ijk->ij", d, d) + eps2)
+            total += np.sum(m[:, None] * weights[None, :] / r)
+    return float(-G * total)
 
 
 def total_energy(pos, vel, masses, G=1.0, softening=0.0) -> float:

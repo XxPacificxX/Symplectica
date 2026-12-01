@@ -28,7 +28,7 @@ class PyprojectTests(unittest.TestCase):
 
     def test_extras_are_only_requirements(self):
         extras = self.project.get("optional-dependencies", {})
-        self.assertEqual(set(extras), {"fast", "dev"})
+        self.assertEqual(set(extras), {"fast", "dev", "validation", "ias15", "paper"})
         for group, reqs in extras.items():
             for req in reqs:
                 self.assertRegex(req, REQUIREMENT, msg=f"{group}: {req!r}")
