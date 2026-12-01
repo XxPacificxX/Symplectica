@@ -202,7 +202,7 @@ if HAVE_NUMBA:
                 traj[k] = x
                 vtraj[k] = v
                 k += 1
-                if not _all_finite(x):
+                if not (_all_finite(x) and _all_finite(v)):
                     break
         return times[:k], energies[:k], ang[:k], traj[:k], vtraj[:k], x, v
 
@@ -221,7 +221,8 @@ if HAVE_NUMBA:
                 uz = v[i, 2] - v[j, 2]
                 r = np.sqrt(dx * dx + dy * dy + dz * dz)
                 u = np.sqrt(ux * ux + uy * uy + uz * uz) + 1e-300
-                tff = np.sqrt(r ** 3 / (G * (m[i] + m[j])))
+                pair_mass = G * (m[i] + m[j])
+                tff = np.sqrt(r ** 3 / pair_mass) if pair_mass > 0 else np.inf
                 best = min(best, tff, r / u)
         return best
 
@@ -263,29 +264,39 @@ if HAVE_NUMBA:
         t = 0.0
         s = 0
         evals = 0
+        stalled = False
+        unconverged = 0
         while t < t_end and s < max_steps:
             tau0 = timescale(x, v, m, G)
-            dt = eta * tau0
-            if symmetric:
+            dt = min(eta * tau0, t_end - t)
+            if not np.isfinite(dt) or dt <= 0 or t + dt == t:
+                stalled = True
+                break
+            if symmetric and np.isfinite(tau0):
+                converged = False
                 for _ in range(max_iter):
                     p1, v1 = step(kind, x, v, m, G, eps2, dt)
                     evals += ev
-                    dt_new = 0.5 * eta * (tau0 + timescale(p1, v1, m, G))
+                    dt_new = min(0.5 * eta * (tau0 + timescale(p1, v1, m, G)), t_end - t)
                     converged = abs(dt_new - dt) <= rtol * dt
                     dt = dt_new
                     if converged:
                         break
-            if t + dt > t_end:
-                dt = t_end - t
+                if not converged:
+                    unconverged += 1
+            if not np.isfinite(dt) or dt <= 0 or t + dt == t:
+                stalled = True
+                break
             x, v = step(kind, x, v, m, G, eps2, dt)
             evals += ev
-            t += dt
+            t = t_end if dt == t_end - t else t + dt
             if s >= dcap:
                 dcap *= 2
                 dts = _grow1(dts, dcap)
             dts[s] = dt
             s += 1
-            if s % record_every == 0 or t >= t_end:
+            finite = _all_finite(x) and _all_finite(v)
+            if s % record_every == 0 or t >= t_end or s == max_steps or not finite:
                 if k >= cap:
                     cap *= 2
                     times = _grow1(times, cap)
@@ -297,9 +308,22 @@ if HAVE_NUMBA:
                 ang[k] = angmom(x, v, m)
                 traj[k] = x
                 k += 1
-                if not _all_finite(x):
-                    break
-        return times[:k], energies[:k], ang[:k], traj[:k], x, v, dts[:s], evals
+            if not finite:
+                break
+        if t != times[k - 1]:
+            if k >= cap:
+                times = _grow1(times, 2 * cap)
+                energies = _grow1(energies, 2 * cap)
+                ang = _grow2(ang, 2 * cap)
+                traj = _grow3(traj, 2 * cap)
+            times[k] = t
+            energies[k] = energy(x, v, m, G, eps2)
+            ang[k] = angmom(x, v, m)
+            traj[k] = x
+            k += 1
+        return (
+            times[:k], energies[:k], ang[:k], traj[:k], x, v, dts[:s], evals, stalled, unconverged
+        )
 
     # ------------------------------------------------------------- Kepler
     @njit(cache=True)
@@ -438,9 +462,9 @@ if HAVE_NUMBA:
                 traj[k] = pos
                 vtraj[k] = vel
                 k += 1
-                if not _all_finite(pos):
+                if not (_all_finite(pos) and _all_finite(vel)):
                     break
-        pos, vel = _wh_cartesian(Q, V, m, x_cm0, v_cm, n_steps * dt)
+        pos, vel = _wh_cartesian(Q, V, m, x_cm0, v_cm, times[k - 1])
         return times[:k], energies[:k], ang[:k], traj[:k], vtraj[:k], pos, vel, evals
 
     # --------------------------------------------------------- Barnes-Hut
