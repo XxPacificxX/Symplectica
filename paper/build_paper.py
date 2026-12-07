@@ -484,7 +484,7 @@ def story():
         "order, survives the Pythagorean problem, and adaptivity must itself be time-symmetric "
         "to avoid reintroducing drift. Structure also pays off for small physical effects: "
         "because the Wisdom–Holman map integrates the Kepler motion exactly, a perturbation "
-        "eight orders of magnitude weaker than solar gravity, the relativistic term, is "
+        "about seven orders of magnitude weaker than solar gravity, the relativistic term, is "
         "recovered to seven significant figures with about 240 steps per orbit."))
     s.append(P(
         "The stability-map result generalises beyond this problem. Step-halving agreement is "
