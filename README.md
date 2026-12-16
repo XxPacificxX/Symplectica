@@ -11,6 +11,8 @@
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="Numba optional" src="https://img.shields.io/badge/numba-optional-00a3e0">
   <img alt="Lint: ruff" src="https://img.shields.io/badge/lint-ruff-d7ff64">
+  <a href="paper/symplectica.pdf"><img alt="Paper (PDF)" src="https://img.shields.io/badge/paper-PDF-b31b1b"></a>
+  <a href="CITATION.cff"><img alt="Cite this repository" src="https://img.shields.io/badge/cite-CITATION.cff-blue"></a>
 </p>
 
 <p align="center"><b>Structure-preserving vs. classical integrators for gravitational N-body
@@ -470,6 +472,29 @@ CHANGELOG.md             release notes; CITATION.cff for citing the software
 
 These are scientific facts and published algorithms. No code, text or figures were copied
 from those works.
+
+## Citing
+
+If you use Symplectica or its results, please cite the paper. GitHub's **Cite this
+repository** button (from [`CITATION.cff`](CITATION.cff)) gives APA and BibTeX entries.
+
+```bibtex
+@misc{koppelmann2026symplectica,
+  author       = {Koppelmann, Michael},
+  title        = {Structure, Order, and Close Encounters: A Reproducible Study of
+                  N-Body Integrators and a Hidden Failure of Fixed-Step Stability Maps},
+  year         = {2026},
+  howpublished = {\url{https://github.com/XxPacificxX/Symplectica}},
+  note         = {Version 1.0.0}
+}
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and tests, and [SECURITY.md](SECURITY.md)
+to report a vulnerability. Everyone taking part agrees to the
+[code of conduct](CODE_OF_CONDUCT.md). Questions about the method or results are welcome as
+issues using the *Research question* form.
 
 ## License
 
