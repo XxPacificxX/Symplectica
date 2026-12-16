@@ -2,7 +2,7 @@
 
     python tools/make_arxiv_bundle.py paper/latex/main.tex dist/arxiv.tar.gz
 
-Copies main.tex and every figure it includes into a flat bundle, points
+Copies main.tex (with \\input files inlined) and every figure it includes into a flat bundle, points
 \\graphicspath at the bundle's figures/ folder, compiles it twice with pdflatex
 to check that it builds on its own, and writes the tarball. arXiv compiles the
 source itself, so the PDF is not included.
@@ -21,6 +21,10 @@ from pathlib import Path
 def main(tex_path: str, out_path: str) -> None:
     tex = Path(tex_path).resolve()
     src = tex.read_text(encoding="utf-8")
+    # inline \input{...} files so the bundle is a single main.tex
+    src = re.sub(r"\\input\{([^}]+)\}",
+                 lambda m: (tex.parent / (m.group(1) if m.group(1).endswith(".tex") else m.group(1) + ".tex"))
+                 .read_text(encoding="utf-8"), src)
     m = re.search(r"\\graphicspath\{((?:\{[^}]*\})+)\}", src)
     search = [tex.parent / d for d in re.findall(r"\{([^}]*)\}", m.group(1))] if m else [tex.parent]
     names = re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", src)
@@ -34,12 +38,12 @@ def main(tex_path: str, out_path: str) -> None:
             shutil.copy2(hit, work / "figures" / Path(name).name)
         if m:
             src = src.replace(m.group(0), r"\graphicspath{{figures/}}")
-        else:
+        elif names:
             src = src.replace(r"\begin{document}", "\\graphicspath{{figures/}}\n\\begin{document}", 1)
         (work / "main.tex").write_text(src, encoding="utf-8")
         for _ in range(2):
             r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
-                               cwd=work, capture_output=True, text=True)
+                               cwd=work, capture_output=True, text=True, check=False)
             if r.returncode:
                 sys.exit("pdflatex failed:\n" + r.stdout[-3000:])
         out = Path(out_path).resolve()
