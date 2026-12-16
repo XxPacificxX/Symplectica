@@ -406,6 +406,60 @@ _, _, varpi = orbital_elements(*heliocentric(r, 1), mu=s.G * s.masses[:2].sum())
 print(precession_rate(r.times, varpi)[0] * ARCSEC_PER_RAD * 100)   # ≈ 43.01
 ```
 
+## Architecture
+
+```mermaid
+flowchart LR
+  S["scenarios.py<br/>System"] --> D
+  subgraph D["Drivers"]
+    direction TB
+    F["simulate.run<br/>fixed step"]
+    A["adaptive.run_adaptive<br/>naive or time-symmetric"]
+    C["chaos.ftle<br/>batched ensembles"]
+  end
+  subgraph St["Stepping"]
+    direction TB
+    I["integrators.py<br/>Euler ... Yoshida-6"]
+    W["wisdom_holman.py + kepler.py<br/>optional 1PN term"]
+  end
+  subgraph Fo["Forces"]
+    direction TB
+    P["physics.py<br/>direct sum"]
+    T["tree.py<br/>Barnes-Hut"]
+  end
+  D --> St --> Fo
+  Fo -. "if Numba is installed" .-> J["_jit.py<br/>compiled kernels"]
+  D --> R["Result<br/>trajectory, energy,<br/>angular momentum"]
+  R --> V["validation.py<br/>orbits.py"]
+  R --> E["experiments/<br/>results/, paper/"]
+```
+
+A run starts from a `System` in [scenarios.py](nbody/scenarios.py): masses, positions, velocities,
+the gravitational constant, softening and an optional speed of light for the first
+post-Newtonian term. One of three drivers advances it:
+
+| Driver | Module | Use |
+| --- | --- | --- |
+| Fixed step | [`simulate.run`](nbody/simulate.py) | Any integrator in `INTEGRATORS`, or `"wh"` for Wisdom–Holman. Relativistic systems require `"wh"`. |
+| Adaptive step | [`adaptive.run_adaptive`](nbody/adaptive.py) | Step = η × the shortest pairwise free-fall or crossing time (η = 0.02 by default), naive or time-symmetric. |
+| Batched ensembles | [`chaos.ftle`, `chaos.ftle_adaptive`](nbody/chaos.py) | Lyapunov exponents and disruption times for many three-body systems at once, each with its own step. |
+
+Integrators in [integrators.py](nbody/integrators.py) share one signature,
+`step(pos, vel, acc, dt)`, so they are interchangeable in every driver. Wisdom–Holman splits the
+Hamiltonian in democratic-heliocentric coordinates and advances each Kepler orbit exactly with
+[kepler.py](nbody/kepler.py). Gravity is either a direct O(N²) sum ([physics.py](nbody/physics.py))
+or a Barnes–Hut octree ([tree.py](nbody/tree.py)).
+
+Every routine has a pure-NumPy implementation. When Numba is installed, [_jit.py](nbody/_jit.py)
+swaps in compiled kernels that follow the NumPy code operation for operation, and
+`tests/test_jit.py` checks that they agree to round-off. Set `NBODY_DISABLE_JIT=1` to force the
+NumPy path.
+
+Each driver returns a `Result` with the sampled trajectory, energy and angular momentum, the
+number of force evaluations and the wall time. [validation.py](nbody/validation.py) runs
+independent small-N trajectory and conservation checks on those results. The scripts in `experiments/` write every
+figure and JSON summary to `results/`, and the paper is built from those files.
+
 ## Project layout
 
 ```
@@ -419,9 +473,10 @@ nbody/tree.py            Barnes-Hut octree with a vectorised walk
 nbody/chaos.py           batched Lyapunov exponents, disruption times, batched adaptive stepping
 nbody/scenarios.py       Kepler, figure-eight, Pythagorean, solar system, Plummer
 nbody/simulate.py        fixed-step driver
+nbody/validation.py      independent small-N trajectory and conservation checks
 nbody/_jit.py            optional Numba kernels for all of the above
 experiments/             scripts that regenerate every figure and number (incl. benchmark)
-tests/                   35 unit tests (8 check the compiled kernels against NumPy)
+tests/                   51 unit tests, including checks of the compiled kernels against NumPy
 results/                 figures + JSON summaries
 assets/                  logo and README animation (make_logo.py, make_animation.py)
 paper/                   research paper (PDF), LaTeX source in paper/latex/
