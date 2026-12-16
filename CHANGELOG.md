@@ -2,6 +2,17 @@
 
 All notable changes to Symplectica. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.0] - 2026-12-16
+
+- Paper rewritten in LaTeX (`paper/latex/main.tex`) for arXiv and journal submission. It now
+  leads with the fixed-step stability-map result, adds a related-work section (Brutus
+  reliability studies, REBOUND, hybrid integrators, MEGNO), merges the independent
+  validation into Results, and corrects the experiment and test counts.
+- E10 description corrected: the adaptive map re-integrates the whole grid with adaptive
+  Yoshida-4 (eta = 0.02), not sampled orbits.
+- Added `tools/make_arxiv_bundle.py`, which builds a self-contained arXiv tarball.
+- The ReportLab script is kept as the legacy first-draft build.
+
 ## [0.5.0]
 
 - Added independent DOP853 validation with analytical and optional IAS15 comparisons,

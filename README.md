@@ -35,9 +35,9 @@ It implements the main tools of the field from scratch in NumPy, with optional
 - **Chaos diagnostics:** Lyapunov exponents and disruption times for thousands of three-body
   systems integrated in a single batch, each with its own adaptive time step.
 
-📄 **Paper:** [Structure, Order, and Close Encounters: An Empirical Study of Integrators for
-Gravitational N-Body Simulation](paper/symplectica.pdf) (rebuilt by
-`python paper/build_paper.py`)
+📄 **Paper:** [Structure, Order, and Close Encounters: A Reproducible Study of N-Body
+Integrators and a Hidden Failure of Fixed-Step Stability Maps](paper/symplectica.pdf)
+(LaTeX source in `paper/latex/`; build with `cd paper/latex && pdflatex main.tex && pdflatex main.tex`)
 
 The central question:
 
@@ -422,7 +422,7 @@ experiments/             scripts that regenerate every figure and number (incl. 
 tests/                   35 unit tests (8 check the compiled kernels against NumPy)
 results/                 figures + JSON summaries
 assets/                  logo and README animation (make_logo.py, make_animation.py)
-paper/                   research paper (PDF) and its build script
+paper/                   research paper (PDF), LaTeX source in paper/latex/
 CHANGELOG.md             release notes; CITATION.cff for citing the software
 ```
 

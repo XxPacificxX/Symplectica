@@ -12,7 +12,8 @@ authors:
     given-names: Michael
 repository-code: "https://github.com/XxPacificxX/Symplectica"
 license: MIT
-version: 0.5.0
+version: 1.0.0
+date-released: "2026-12-16"
 keywords:
   - n-body
   - celestial mechanics
@@ -20,3 +21,12 @@ keywords:
   - general relativity
   - Barnes-Hut
   - chaos
+preferred-citation:
+  type: article
+  title: "Structure, Order, and Close Encounters: A Reproducible Study of N-Body Integrators and a Hidden Failure of Fixed-Step Stability Maps"
+  authors:
+    - family-names: Koppelmann
+      given-names: Michael
+  year: 2026
+  status: preprint
+  url: "https://github.com/XxPacificxX/Symplectica/blob/main/paper/symplectica.pdf"
