@@ -1,4 +1,8 @@
-"""Build the Symplectica research paper (paper/symplectica.pdf).
+"""Legacy ReportLab build of the first draft of the Symplectica paper.
+
+The canonical manuscript is now paper/latex/main.tex (build with
+`cd paper/latex && pdflatex main.tex && pdflatex main.tex`). This script is kept
+so the first draft can still be regenerated; it writes paper/symplectica-draft1.pdf.
 
 Usage (from the project root):  python paper/build_paper.py
 Requires reportlab. Equations are rendered with Matplotlib mathtext; figures
@@ -36,7 +40,7 @@ from reportlab.platypus import (  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
 BUILD = ROOT / "paper" / "build"
-OUT = ROOT / "paper" / "symplectica.pdf"
+OUT = ROOT / "paper" / "symplectica-draft1.pdf"
 
 AUTHOR = "Michael Koppelmann"
 DATE = "December 2026"
