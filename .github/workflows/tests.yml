@@ -81,4 +81,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install ".[fast,validation,ias15,paper]" pip-audit
-      - run: python -m pip_audit
+      # CVE-2026-137940 affects every Pillow release up to 13.0.0 and has no fix yet. It needs an
+      # ImageMath divide or modulo, which neither Symplectica nor its dependencies use. Installs
+      # are unpinned, so a patched Pillow is picked up on release; remove the exception then.
+      - run: python -m pip_audit --ignore-vuln CVE-2026-137940
